@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>提詞機</title>
+<meta name="claude:search" content="中文提詞機網頁。貼上講稿後，文字會以影片形式自動捲動，可調整速度與字體大小，並可用 iOS 的子母畫面（懸浮視窗）在回到主畫面後繼續播放。深色介面，類似 teleprompter。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<style>
+:root{
+  --bg:#f4f4f2;--panel:#fff;--ink:#1b1b1b;--mute:#6b6b6b;--line:#d8d8d4;--accent:#c4501b;--accent-ink:#fff;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101010;--panel:#1a1a1a;--ink:#f1f1ee;--mute:#9a9a95;--line:#333;--accent:#f08a4b;--accent-ink:#111}}
+:root[data-theme="dark"]{--bg:#101010;--panel:#1a1a1a;--ink:#f1f1ee;--mute:#9a9a95;--line:#333;--accent:#f08a4b;--accent-ink:#111}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;line-height:1.5}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:1.25rem;margin:4px 0 12px}
+textarea{width:100%;min-height:55vh;padding:14px;font:inherit;font-size:1rem;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;resize:vertical}
+button{font:inherit;padding:12px 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;min-height:46px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.hint{color:var(--mute);font-size:.9rem;margin:10px 0 0}
+#player{display:none}
+.stage{background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9;width:100%}
+video{width:100%;height:100%;display:block;background:#000}
+.ctl{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:12px}
+.ctl label{display:flex;align-items:center;gap:12px;margin:8px 0}
+.ctl label span.n{width:4.5em;flex:none}
+.ctl label output{width:4em;text-align:right;color:var(--mute);flex:none;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
+#cam{display:none;position:fixed;inset:0;background:#000;z-index:5;color:#fff}
+#camstage{position:absolute;inset:0}
+#camstage video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#000}
+.camctl.min label,.camctl.min #camMsg{display:none!important}
+#camstage.fit video{object-fit:contain}
+#camstage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.camctl{position:absolute;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(0,0,0,.62)}
+.camctl label{display:flex;align-items:center;gap:10px;margin:2px 0}
+.camctl label span{width:4.5em;flex:none}
+.camctl button{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3)}
+.camctl button.primary{background:#f08a4b;color:#111;border-color:#f08a4b}
+#camMsg{font-size:.85rem;margin:6px 0 0;opacity:.85}
+#result{display:none;position:fixed;inset:0;z-index:6;background:rgba(0,0,0,.94);flex-direction:column;gap:12px;padding:16px;align-items:center;justify-content:center}
+#result video{max-width:100%;max-height:68vh;background:#000;border-radius:10px}
+</style>
+</head>
+<body>
+<main>
+<section id="editor">
+  <h1>提詞機</h1>
+  <textarea id="script" placeholder="在這裡貼上或輸入講稿…" aria-label="講稿"></textarea>
+  <div class="row"><button class="primary" id="start">開始播放</button><button id="camStart">鏡頭錄影模式</button><button id="clear">清除</button></div>
+  <p class="hint">iPhone / iPad 請用 Safari 開啟。播放後按「懸浮視窗」，再回到主畫面，講稿會繼續捲動。</p>
+</section>
+
+<section id="player">
+  <div class="stage"><video id="v" playsinline muted webkit-playsinline></video></div>
+  <div class="ctl">
+    <label><span class="n">進度</span><input type="range" id="seek" min="0" max="1000" value="0"><output id="seekO">0%</output></label>
+    <label><span class="n">速度</span><input type="range" id="speed" min="10" max="200" step="5" value="50"><output id="speedO"></output></label>
+    <label><span class="n">文字大小</span><input type="range" id="size" min="24" max="120" step="2" value="56"><output id="sizeO"></output></label>
+  </div>
+  <div class="row">
+    <button class="primary" id="play">暫停</button>
+    <button id="rewind">回到開頭</button>
+    <button id="pip">懸浮視窗</button>
+    <button id="back">編輯講稿</button>
+  </div>
+  <p class="hint" id="msg">按「懸浮視窗」後回到主畫面即可繼續播放；在懸浮視窗內可用系統按鈕暫停或繼續。</p>
+</section>
+</main>
+<section id="cam">
+  <div id="camstage"><video id="cv" playsinline muted autoplay></video></div>
+  <div class="camctl">
+    <label><span>鏡頭</span><select id="camSel" style="flex:1;min-width:0;min-height:40px;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);padding:0 8px;font:inherit"><option>載入中…</option></select></label>
+    <label id="zrow" style="display:none"><span>縮放</span><input type="range" id="czoom"></label>
+    <label><span>比例</span><select id="camRatio" style="flex:1;min-width:0;min-height:40px;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);padding:0 8px;font:inherit"><option value="16">16:9</option><option value="4">4:3（視野較大）</option></select></label>
+    <label><span>位置</span><input type="range" id="cpos" min="0" max="100" value="5"></label>
+    <label><span>高度</span><input type="range" id="cht" min="15" max="90" value="34"></label>
+    <label><span>透明度</span><input type="range" id="calpha" min="0" max="100" value="45"></label>
+    <label><span>速度</span><input type="range" id="cspeed" min="10" max="200" step="5"></label>
+    <label><span>文字大小</span><input type="range" id="csize" min="24" max="120" step="2"></label>
+    <div class="row"><button class="primary" id="rec">開始錄影</button><button id="togg">收合設定</button><button id="fit">預覽：填滿</button><button id="camBack">離開</button></div>
+    <p id="camMsg"></p>
+  </div>
+  <div id="result">
+    <video id="resV" controls playsinline></video>
+    <div class="row"><button class="primary" id="save">儲存 / 分享影片</button><button id="resClose">繼續錄</button></div>
+  </div>
+</section>
+
+<script>
+(function(){
+  var W=1280,H=720,GUIDE=H*0.38,cam=false,camRun=false,camStream=null,rec=null,chunks=[],recBusy=false,recTimer=0,recBlob=null,camW=1920,camH=1080,camPos=0.05,camHt=0.34,camTop=0.05*(1-0.34),camAlpha=0.45;
+  var $=function(id){return document.getElementById(id)};
+  var canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+  var ctx=canvas.getContext('2d');
+  var v=$('v'),script=$('script');
+  var lines=[],lh=84,total=0,offset=0,size=56,speed=50,last=performance.now(),cdEnd=0;
+
+  try{var saved=localStorage.getItem('tp:text');if(saved)script.value=saved;
+      var s=JSON.parse(localStorage.getItem('tp:set')||'{}');
+      if(s.size)size=s.size;if(s.speed)speed=s.speed;}catch(e){}
+  $('size').value=size;$('speed').value=speed;
+
+  function font(){return '600 '+size+'px -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif'}
+  function layout(){
+    ctx.font=font();lh=Math.round(size*1.55);
+    var maxW=W-140;lines=[];
+    script.value.replace(/\r/g,'').split('\n').forEach(function(p){
+      if(!p.trim()){lines.push('');return}
+      var tok=p.match(/[^\s\u2E80-\u9FFF\uFF00-\uFFEF]+|\s|[\s\S]/g)||[],cur='';
+      tok.forEach(function(t){
+        if(ctx.measureText(cur+t).width>maxW&&cur){lines.push(cur.trim());cur=t.trim()?t:''}
+        else cur+=t;
+      });
+      if(cur.trim())lines.push(cur.trim());
+    });
+    total=lines.length*lh;
+  }
+  function draw(){
+    if(cam){ctx.shadowBlur=0;ctx.clearRect(0,0,W,H);GUIDE=H*camTop+H*camHt*0.4;ctx.fillStyle='rgba(0,0,0,'+camAlpha+')';ctx.fillRect(0,H*camTop,W,H*camHt);ctx.save();ctx.beginPath();ctx.rect(0,H*camTop,W,H*camHt);ctx.clip();ctx.fillStyle='rgba(0,0,0,0)'}else ctx.fillStyle='#000';
+    ctx.fillRect(0,0,W,H);
+    ctx.font=font();ctx.textAlign='center';ctx.textBaseline='middle';
+    if(cam){ctx.shadowColor='#000';ctx.shadowBlur=8}else ctx.shadowBlur=0;
+    for(var i=0;i<lines.length;i++){
+      var y=GUIDE+i*lh-offset;
+      if(y<-lh||y>H+lh)continue;
+      ctx.fillStyle=y<GUIDE-lh*0.6?'rgba(255,255,255,.35)':'#fff';
+      ctx.fillText(lines[i],W/2,y);
+    }
+    ctx.fillStyle='#f08a4b';
+    ctx.beginPath();ctx.moveTo(18,GUIDE-16);ctx.lineTo(48,GUIDE);ctx.lineTo(18,GUIDE+16);ctx.fill();
+    if(cam)ctx.restore();var rem=cdEnd-performance.now();
+    if(rem>0){
+      ctx.fillStyle='rgba(0,0,0,.72)';if(cam)ctx.fillRect(0,H*camTop,W,H*camHt);else ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='#f08a4b';ctx.font='700 '+(cam?Math.round(Math.min(260,H*camHt*0.55)):260)+'px -apple-system,"PingFang TC",sans-serif';
+      ctx.fillText(String(Math.ceil(rem/1000)),W/2,cam?H*camTop+H*camHt/2:H/2-20);
+      ctx.fillStyle='#fff';ctx.font='600 40px -apple-system,"PingFang TC","Noto Sans TC",sans-serif';
+      ctx.fillText('準備開始',W/2,cam?H*camTop+H*camHt-24:H-70);
+    }
+  }
+  function tick(){
+    var now=performance.now(),dt=Math.min((now-last)/1000,0.5);last=now;
+    if(now<cdEnd){if(!running())cdEnd+=dt*1000}
+    else if(running()){
+      offset+=speed*dt;
+      if(offset>total+GUIDE){offset=total+GUIDE;v.pause();camRun=false}
+    }
+    draw();
+    var r=total?Math.min(1,offset/(total+GUIDE)):0;
+    $('seek').value=Math.round(r*1000);$('seekO').textContent=Math.round(r*100)+'%';
+  }
+
+  // Worker timer keeps drawing when the page is in the background / PiP
+  var timerOk=false;
+  try{
+    var w=new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},33)'],{type:'text/javascript'})));
+    w.onmessage=tick;timerOk=true;
+  }catch(e){}
+  if(!timerOk)setInterval(tick,33);
+
+  function setPlayLabel(){$('play').textContent=v.paused?'播放':'暫停'}
+  v.addEventListener('play',setPlayLabel);v.addEventListener('pause',setPlayLabel);
+
+  function updateOut(){
+    $('speedO').textContent=speed;$('sizeO').textContent=size;
+    try{localStorage.setItem('tp:set',JSON.stringify({size:size,speed:speed}))}catch(e){}
+  }
+  updateOut();
+
+  function msg(t){$('msg').textContent=t}
+
+  $('start').onclick=function(){
+    if(!script.value.trim()){script.focus();return}
+    try{localStorage.setItem('tp:text',script.value)}catch(e){}
+    $('editor').style.display='none';$('player').style.display='block';
+    layout();offset=0;last=performance.now();cdEnd=last+5000;draw();
+    if(!v.srcObject){
+      try{v.srcObject=canvas.captureStream(30)}catch(e){msg('此瀏覽器不支援影片串流，無法使用懸浮視窗。');}
+      try{v.autoPictureInPicture=true}catch(e){}
+    }
+    var p=v.play();if(p&&p.catch)p.catch(function(){setPlayLabel()});
+    setPlayLabel();
+    if('mediaSession' in navigator){
+      try{navigator.mediaSession.metadata=new MediaMetadata({title:'提詞機'});
+      navigator.mediaSession.setActionHandler('play',function(){v.play()});
+      navigator.mediaSession.setActionHandler('pause',function(){v.pause()});}catch(e){}
+    }
+  };
+  $('clear').onclick=function(){script.value='';try{localStorage.removeItem('tp:text')}catch(e){}};
+  $('play').onclick=function(){if(v.paused)v.play();else v.pause()};
+  $('rewind').onclick=function(){offset=0;cdEnd=performance.now()+5000;if(v.paused)v.play()};
+  $('back').onclick=function(){
+    v.pause();
+    try{if(document.pictureInPictureElement)document.exitPictureInPicture()}catch(e){}
+    try{if(v.webkitPresentationMode==='picture-in-picture')v.webkitSetPresentationMode('inline')}catch(e){}
+    $('player').style.display='none';$('editor').style.display='block';
+  };
+  $('pip').onclick=function(){
+    try{
+      if(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture')){
+        v.webkitSetPresentationMode(v.webkitPresentationMode==='picture-in-picture'?'inline':'picture-in-picture');
+      }else if(document.pictureInPictureEnabled){
+        if(document.pictureInPictureElement)document.exitPictureInPicture();else v.requestPictureInPicture();
+      }else msg('此瀏覽器不支援懸浮視窗，請改用 Safari。');
+    }catch(e){msg('無法開啟懸浮視窗，請確認已在 Safari 中直接開啟此頁面。')}
+  };
+  $('speed').oninput=function(e){speed=+e.target.value;updateOut()};
+  $('size').oninput=function(e){
+    var r=total?offset/total:0;size=+e.target.value;layout();offset=r*total;updateOut();draw();
+  };
+  $('seek').oninput=function(e){offset=(+e.target.value/1000)*(total+GUIDE)};
+  document.addEventListener('visibilitychange',function(){last=performance.now()});
+
+  /* ---- camera recording mode ---- */
+  function running(){return cam?camRun:(!v.paused&&!!v.srcObject)}
+  var cstage=$('camstage'),cv=$('cv');
+  function camMsg(t){$('camMsg').textContent=t}
+  function resetRec(){recBusy=false;camRun=false;cdEnd=0;$('rec').textContent='開始錄影'}
+  $('camStart').onclick=function(){
+    if(!script.value.trim()){script.focus();return}
+    try{localStorage.setItem('tp:text',script.value)}catch(e){}
+    $('editor').style.display='none';$('cam').style.display='block';
+    cam=true;camRun=false;size=40;$('cspeed').value=speed;$('csize').value=size;updateOut();
+    W=720;H=Math.round(720*cstage.clientHeight/Math.max(1,cstage.clientWidth));GUIDE=H*0.26;
+    canvas.width=W;canvas.height=H;cstage.appendChild(canvas);
+    layout();offset=0;cdEnd=0;last=performance.now();draw();
+    if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)){camMsg('此瀏覽器不支援網頁錄影，請更新 iOS 或改用 Safari。');return}
+    camMsg('正在開啟鏡頭…');
+    navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:camW},height:{ideal:camH},frameRate:{ideal:30}},audio:true}).then(function(s){
+      camStream=s;
+      var nv=document.createElement('video');nv.id='cv';nv.muted=true;nv.setAttribute('playsinline','');
+      cstage.replaceChild(nv,cv);cv=nv;cv.srcObject=s;cv.play();fillCams(s);camMsg('按「開始錄影」會先倒數 5 秒，影片裡不會出現講稿文字。');
+    }).catch(function(){camMsg('無法開啟鏡頭或麥克風，請允許權限，並在 Safari 直接開啟此頁面。')});
+  };
+  function setupZoom(tr){
+    var row=$('zrow'),z=null;
+    try{z=tr.getCapabilities&&tr.getCapabilities().zoom}catch(e){}
+    if(!z){row.style.display='none';camMsg('這個 iOS 版本沒有開放網頁控制縮放，無法開啟廣角效果。');return}
+    var r=$('czoom');r.min=z.min;r.max=z.max;r.step=z.step||0.1;
+    r.value=(tr.getSettings&&tr.getSettings().zoom)||z.min;
+    row.style.display='flex';camMsg('這顆鏡頭支援縮放，可拉到最小試試廣角。');
+    r.oninput=function(){tr.applyConstraints({advanced:[{zoom:+r.value}]}).catch(function(){})};
+  }
+  function mirrorFor(label){cv.style.transform=/front|前|user/i.test(label)?'scaleX(-1)':'none'}
+  function fillCams(s){
+    var tr=s.getVideoTracks()[0],cur=tr.getSettings().deviceId;
+    navigator.mediaDevices.enumerateDevices().then(function(ds){
+      var sel=$('camSel');sel.innerHTML='';
+      ds.filter(function(d){return d.kind==='videoinput'}).forEach(function(d,i){
+        var o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('鏡頭 '+(i+1));
+        if(d.deviceId===cur)o.selected=true;sel.appendChild(o);
+      });
+      mirrorFor(tr.label||'');setupZoom(tr);
+    }).catch(function(){});
+  }
+  $('camSel').onchange=function(){
+    if(recBusy){camMsg('錄影中無法切換鏡頭。');return}
+    var id=this.value,lab=this.options[this.selectedIndex].textContent;
+    if(camStream)camStream.getTracks().forEach(function(t){t.stop()});
+    navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id},width:{ideal:camW},height:{ideal:camH},frameRate:{ideal:30}},audio:true}).then(function(s){
+      camStream=s;
+      var nv=document.createElement('video');nv.id='cv';nv.muted=true;nv.setAttribute('playsinline','');
+      cstage.replaceChild(nv,cv);cv=nv;cv.srcObject=s;cv.play();mirrorFor(lab);setupZoom(s.getVideoTracks()[0]);
+    }).catch(function(){camMsg('無法切換鏡頭。')});
+  };
+  $('cpos').oninput=function(){camPos=this.value/100;camTop=camPos*(1-camHt);draw()};
+  $('cht').oninput=function(){camHt=this.value/100;camTop=camPos*(1-camHt);draw()};
+  $('calpha').oninput=function(){camAlpha=this.value/100;draw()};
+  $('togg').onclick=function(){var m=document.querySelector('.camctl').classList.toggle('min');this.textContent=m?'展開設定':'收合設定'};
+  $('camRatio').onchange=function(){camW=this.value==='4'?1440:1920;camH=1080;if(camStream&&!recBusy)$('camSel').onchange.call($('camSel'))};
+  $('fit').onclick=function(){var on=cstage.classList.toggle('fit');this.textContent='預覽：'+(on?'完整':'填滿')};
+  $('cspeed').oninput=function(e){speed=+e.target.value;$('speed').value=speed;updateOut()};
+  $('csize').oninput=function(e){var r=total?offset/total:0;size=+e.target.value;$('size').value=size;layout();offset=r*total;updateOut();draw()};
+  $('rec').onclick=function(){
+    if(recBusy){
+      clearTimeout(recTimer);
+      if(rec&&rec.state==='recording')rec.stop();
+      resetRec();return;
+    }
+    if(!camStream)return;
+    var mt=['video/mp4','video/webm;codecs=vp9,opus','video/webm'].filter(function(t){return MediaRecorder.isTypeSupported(t)})[0]||'';
+    chunks=[];
+    try{rec=new MediaRecorder(camStream,mt?{mimeType:mt,videoBitsPerSecond:12000000}:{videoBitsPerSecond:12000000})}catch(e){camMsg('無法開始錄影。');return}
+    rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+    rec.onstop=function(){
+      recBlob=new Blob(chunks,{type:rec.mimeType||mt||'video/mp4'});
+      $('resV').src=URL.createObjectURL(recBlob);$('result').style.display='flex';
+    };
+    offset=0;camRun=true;recBusy=true;cdEnd=performance.now()+5000;$('rec').textContent='停止錄影';
+    recTimer=setTimeout(function(){try{rec.start()}catch(e){}},5000);
+  };
+  $('save').onclick=function(){
+    var ext=recBlob.type.indexOf('mp4')>-1?'mp4':'webm';
+    var f=new File([recBlob],'recording.'+ext,{type:recBlob.type});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(){})}
+    else{var a=document.createElement('a');a.href=$('resV').src;a.download=f.name;a.click()}
+  };
+  $('resClose').onclick=function(){$('result').style.display='none';$('resV').removeAttribute('src');offset=0};
+  $('camBack').onclick=function(){
+    clearTimeout(recTimer);
+    if(rec){rec.onstop=null;try{if(rec.state==='recording')rec.stop()}catch(e){}}
+    if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null}
+    cv.srcObject=null;cam=false;resetRec();
+    if(canvas.parentNode)canvas.parentNode.removeChild(canvas);
+    W=1280;H=720;GUIDE=H*0.38;canvas.width=W;canvas.height=H;
+    $('result').style.display='none';$('cam').style.display='none';$('editor').style.display='block';
+  };
+})();
+</script>
+</body>
+</html>
