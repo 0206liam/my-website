@@ -35,9 +35,9 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
 #cam{display:none;position:fixed;inset:0;background:#000;z-index:5;color:#fff}
 #camstage{position:absolute;inset:0}
 #camstage video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#000}
-.camctl.min label,.camctl.min #camMsg{display:none!important}
+.camctl.min label,.camctl.min #camMsg,.camctl.min #camHint{display:none!important}
 #camstage.fit video{object-fit:contain}
-#camstage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#camstage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:auto;touch-action:none}
 .camctl{position:absolute;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(0,0,0,.62)}
 .camctl label{display:flex;align-items:center;gap:10px;margin:2px 0}
 .camctl label span{width:4.5em;flex:none}
@@ -79,12 +79,13 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
     <label><span>鏡頭</span><select id="camSel" style="flex:1;min-width:0;min-height:40px;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);padding:0 8px;font:inherit"><option>載入中…</option></select></label>
     <label id="zrow" style="display:none"><span>縮放</span><input type="range" id="czoom"></label>
     <label><span>比例</span><select id="camRatio" style="flex:1;min-width:0;min-height:40px;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);padding:0 8px;font:inherit"><option value="16">16:9</option><option value="4">4:3（視野較大）</option></select></label>
-    <label><span>位置</span><input type="range" id="cpos" min="0" max="100" value="5"></label>
-    <label><span>高度</span><input type="range" id="cht" min="15" max="90" value="34"></label>
+    
+    
     <label><span>透明度</span><input type="range" id="calpha" min="0" max="100" value="45"></label>
     <label><span>速度</span><input type="range" id="cspeed" min="10" max="200" step="5"></label>
     <label><span>文字大小</span><input type="range" id="csize" min="24" max="120" step="2"></label>
     <div class="row"><button class="primary" id="rec">開始錄影</button><button id="togg">收合設定</button><button id="fit">預覽：填滿</button><button id="camBack">離開</button></div>
+    <p id="camHint" style="font-size:.85rem;margin:4px 0 0;opacity:.85">用手指拖曳講稿框可移動；拖曳邊緣或角落可調整大小。</p>
     <p id="camMsg"></p>
   </div>
   <div id="result">
@@ -95,7 +96,7 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
 
 <script>
 (function(){
-  var W=1280,H=720,GUIDE=H*0.38,cam=false,camRun=false,camStream=null,rec=null,chunks=[],recBusy=false,recTimer=0,recBlob=null,camW=1920,camH=1080,camPos=0.05,camHt=0.34,camTop=0.05*(1-0.34),camAlpha=0.45;
+  var W=1280,H=720,GUIDE=H*0.38,cam=false,camRun=false,camStream=null,rec=null,chunks=[],recBusy=false,recTimer=0,recBlob=null,camW=1920,camH=1080,camPos=0.05,camHt=0.34,camTop=0.05*(1-0.34),camAlpha=0.45,fx=.04,fy=.05,fw=.92,fh=.34;
   var $=function(id){return document.getElementById(id)};
   var canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
   var ctx=canvas.getContext('2d');
@@ -110,7 +111,7 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
   function font(){return '600 '+size+'px -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif'}
   function layout(){
     ctx.font=font();lh=Math.round(size*1.55);
-    var maxW=W-140;lines=[];
+    var maxW=cam?W*fw-72:W-140;lines=[];
     script.value.replace(/\r/g,'').split('\n').forEach(function(p){
       if(!p.trim()){lines.push('');return}
       var tok=p.match(/[^\s\u2E80-\u9FFF\uFF00-\uFFEF]+|\s|[\s\S]/g)||[],cur='';
@@ -123,7 +124,7 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
     total=lines.length*lh;
   }
   function draw(){
-    if(cam){ctx.shadowBlur=0;ctx.clearRect(0,0,W,H);GUIDE=H*camTop+H*camHt*0.4;ctx.fillStyle='rgba(0,0,0,'+camAlpha+')';ctx.fillRect(0,H*camTop,W,H*camHt);ctx.save();ctx.beginPath();ctx.rect(0,H*camTop,W,H*camHt);ctx.clip();ctx.fillStyle='rgba(0,0,0,0)'}else ctx.fillStyle='#000';
+    if(cam){var bx=W*fx,by=H*fy,bw=W*fw,bh=H*fh;ctx.shadowBlur=0;ctx.clearRect(0,0,W,H);GUIDE=by+bh*0.4;ctx.fillStyle='rgba(0,0,0,'+camAlpha+')';ctx.fillRect(bx,by,bw,bh);ctx.save();ctx.beginPath();ctx.rect(bx,by,bw,bh);ctx.clip();ctx.fillStyle='rgba(0,0,0,0)'}else ctx.fillStyle='#000';
     ctx.fillRect(0,0,W,H);
     ctx.font=font();ctx.textAlign='left';ctx.textBaseline='middle';
     if(cam){ctx.shadowColor='#000';ctx.shadowBlur=8}else ctx.shadowBlur=0;
@@ -131,11 +132,13 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
       var y=GUIDE+i*lh-offset;
       if(y<-lh||y>H+lh)continue;
       ctx.fillStyle='#fff';
-      ctx.fillText(lines[i],70,y);
+      ctx.fillText(lines[i],cam?bx+48:70,y);
     }
     ctx.fillStyle='#f08a4b';
-    ctx.beginPath();ctx.moveTo(18,GUIDE-16);ctx.lineTo(48,GUIDE);ctx.lineTo(18,GUIDE+16);ctx.fill();
-    if(cam)ctx.restore();var rem=cdEnd-performance.now();
+    ctx.beginPath();var tx=cam?bx-6:0;ctx.moveTo(18+tx,GUIDE-16);ctx.lineTo(48+tx,GUIDE);ctx.lineTo(18+tx,GUIDE+16);ctx.fill();
+    if(cam)ctx.restore();
+    if(cam&&!recBusy){ctx.shadowBlur=0;ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=2;ctx.strokeRect(bx,by,bw,bh);ctx.fillStyle='#f08a4b';[[bx,by],[bx+bw,by],[bx,by+bh],[bx+bw,by+bh]].forEach(function(p){ctx.beginPath();ctx.arc(p[0],p[1],14,0,6.283);ctx.fill()})}
+    var rem=cdEnd-performance.now();
     if(rem>0){
       ctx.fillStyle='rgba(0,0,0,.72)';if(!cam)ctx.fillRect(0,0,W,H);
       ctx.fillStyle='#f08a4b';ctx.font='700 '+260+'px -apple-system,"PingFang TC",sans-serif';
@@ -269,10 +272,39 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
       cstage.replaceChild(nv,cv);cv=nv;cv.srcObject=s;cv.play();mirrorFor(lab);setupZoom(s.getVideoTracks()[0]);
     }).catch(function(){camMsg('無法切換鏡頭。')});
   };
-  $('cpos').oninput=function(){camPos=this.value/100;camTop=camPos*(1-camHt);draw()};
-  $('cht').oninput=function(){camHt=this.value/100;camTop=camPos*(1-camHt);draw()};
+  
+  
   $('calpha').oninput=function(){camAlpha=this.value/100;draw()};
   $('togg').onclick=function(){var m=document.querySelector('.camctl').classList.toggle('min');this.textContent=m?'展開設定':'收合設定'};
+  var drag=null;
+  function cpt(e){var r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+  function clamp(a,lo,hi){return Math.max(lo,Math.min(hi,a))}
+  canvas.addEventListener('pointerdown',function(e){
+    if(!cam||recBusy)return;
+    var p=cpt(e),bx=W*fx,by=H*fy,bw=W*fw,bh=H*fh,R=Math.min(56,bw/3,bh/3);
+    var inX=p.x>bx-R&&p.x<bx+bw+R,inY=p.y>by-R&&p.y<by+bh+R;
+    var fl={l:inY&&Math.abs(p.x-bx)<R,r:inY&&Math.abs(p.x-bx-bw)<R,t:inX&&Math.abs(p.y-by)<R,b:inX&&Math.abs(p.y-by-bh)<R};
+    var edge=fl.l||fl.r||fl.t||fl.b,inside=p.x>bx&&p.x<bx+bw&&p.y>by&&p.y<by+bh;
+    if(!edge&&!inside)return;
+    drag={mode:edge?'size':'move',fl:fl,x:p.x,y:p.y,fx:fx,fy:fy,fw:fw,fh:fh};
+    try{canvas.setPointerCapture(e.pointerId)}catch(err){}
+    e.preventDefault();
+  });
+  canvas.addEventListener('pointermove',function(e){
+    if(!drag)return;
+    var p=cpt(e),dx=(p.x-drag.x)/W,dy=(p.y-drag.y)/H,d=drag,MW=0.3,MH=0.1,ow=fw;
+    if(d.mode==='move'){fx=clamp(d.fx+dx,0,1-fw);fy=clamp(d.fy+dy,0,1-fh)}
+    else{
+      if(d.fl.l){var nx=clamp(d.fx+dx,0,d.fx+d.fw-MW);fw=d.fx+d.fw-nx;fx=nx}
+      if(d.fl.r){fw=clamp(d.fw+dx,MW,1-fx)}
+      if(d.fl.t){var ny=clamp(d.fy+dy,0,d.fy+d.fh-MH);fh=d.fy+d.fh-ny;fy=ny}
+      if(d.fl.b){fh=clamp(d.fh+dy,MH,1-fy)}
+    }
+    if(fw!==ow){var r=total?offset/total:0;layout();offset=r*total}
+    draw();e.preventDefault();
+  });
+  function endDrag(){drag=null}
+  canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
   $('camRatio').onchange=function(){camW=this.value==='4'?1440:1920;camH=1080;if(camStream&&!recBusy)$('camSel').onchange.call($('camSel'))};
   $('fit').onclick=function(){var on=cstage.classList.toggle('fit');this.textContent='預覽：'+(on?'完整':'填滿')};
   $('cspeed').oninput=function(e){speed=+e.target.value;$('speed').value=speed;updateOut()};
@@ -315,3 +347,4 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
 </script>
 </body>
 </html>
+
