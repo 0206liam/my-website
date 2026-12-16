@@ -96,7 +96,7 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
 
 <script>
 (function(){
-  var W=1280,H=720,GUIDE=H*0.38,cam=false,camRun=false,camStream=null,rec=null,chunks=[],recBusy=false,recTimer=0,recBlob=null,camW=1920,camH=1080,camPos=0.05,camHt=0.34,camTop=0.05*(1-0.34),camAlpha=0.45,fx=.04,fy=.05,fw=.92,fh=.34;
+  var W=1280,H=720,GUIDE=H*0.38,cam=false,camRun=false,camStream=null,rec=null,chunks=[],recBusy=false,recTimer=0,recBlob=null,camW=1280,camH=720,camPos=0.05,camHt=0.34,camTop=0.05*(1-0.34),camAlpha=0.45,fx=.04,fy=.05,fw=.92,fh=.34;
   var $=function(id){return document.getElementById(id)};
   var canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
   var ctx=canvas.getContext('2d');
@@ -179,6 +179,7 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
   function msg(t){$('msg').textContent=t}
 
   $('start').onclick=function(){
+    try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}
     if(!script.value.trim()){script.focus();return}
     try{localStorage.setItem('tp:text',script.value)}catch(e){}
     $('editor').style.display='none';$('player').style.display='block';
@@ -235,7 +236,7 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
     layout();offset=0;cdEnd=0;last=performance.now();draw();
     if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)){camMsg('此瀏覽器不支援網頁錄影，請更新 iOS 或改用 Safari。');return}
     camMsg('正在開啟鏡頭…');
-    navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:camW},height:{ideal:camH},frameRate:{ideal:30}},audio:true}).then(function(s){
+    navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:camW},height:{ideal:camH}},audio:true}).then(function(s){
       camStream=s;
       var nv=document.createElement('video');nv.id='cv';nv.muted=true;nv.setAttribute('playsinline','');
       cstage.replaceChild(nv,cv);cv=nv;cv.srcObject=s;cv.play();fillCams(s);camMsg('按「開始錄影」會先倒數 5 秒，影片裡不會出現講稿文字。');
@@ -266,7 +267,7 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
     if(recBusy){camMsg('錄影中無法切換鏡頭。');return}
     var id=this.value,lab=this.options[this.selectedIndex].textContent;
     if(camStream)camStream.getTracks().forEach(function(t){t.stop()});
-    navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id},width:{ideal:camW},height:{ideal:camH},frameRate:{ideal:30}},audio:true}).then(function(s){
+    navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id},width:{ideal:camW},height:{ideal:camH}},audio:true}).then(function(s){
       camStream=s;
       var nv=document.createElement('video');nv.id='cv';nv.muted=true;nv.setAttribute('playsinline','');
       cstage.replaceChild(nv,cv);cv=nv;cv.srcObject=s;cv.play();mirrorFor(lab);setupZoom(s.getVideoTracks()[0]);
@@ -305,7 +306,7 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
   });
   function endDrag(){drag=null}
   canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
-  $('camRatio').onchange=function(){camW=this.value==='4'?1440:1920;camH=1080;if(camStream&&!recBusy)$('camSel').onchange.call($('camSel'))};
+  $('camRatio').onchange=function(){camW=this.value==='4'?960:1280;camH=720;if(camStream&&!recBusy)$('camSel').onchange.call($('camSel'))};
   $('fit').onclick=function(){var on=cstage.classList.toggle('fit');this.textContent='預覽：'+(on?'完整':'填滿')};
   $('cspeed').oninput=function(e){speed=+e.target.value;$('speed').value=speed;updateOut()};
   $('csize').oninput=function(e){var r=total?offset/total:0;size=+e.target.value;$('size').value=size;layout();offset=r*total;updateOut();draw()};
@@ -318,7 +319,7 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
     if(!camStream)return;
     var mt=['video/mp4','video/webm;codecs=vp9,opus','video/webm'].filter(function(t){return MediaRecorder.isTypeSupported(t)})[0]||'';
     chunks=[];
-    try{rec=new MediaRecorder(camStream,mt?{mimeType:mt,videoBitsPerSecond:12000000}:{videoBitsPerSecond:12000000})}catch(e){camMsg('無法開始錄影。');return}
+    try{rec=new MediaRecorder(camStream,mt?{mimeType:mt}:undefined)}catch(e){camMsg('無法開始錄影。');return}
     rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
     rec.onstop=function(){
       recBlob=new Blob(chunks,{type:rec.mimeType||mt||'video/mp4'});
@@ -347,4 +348,3 @@ input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:32px}
 </script>
 </body>
 </html>
-
