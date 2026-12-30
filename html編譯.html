@@ -255,13 +255,6 @@ var mode = 'html';
 var markmapReady = false;
 
 var labels = {html:'HTML',md:'Markdown',mm:'Mermaid',mkm:'Markmap'};
-var placeholders = {
-  html:'<!-- 在此輸入 HTML -->\n<h1 style="color:coral;text-align:center;margin-top:60px">Hello!</h1>\n<button onclick="alert(\'Hi!\')" style="display:block;margin:20px auto;padding:12px 28px;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-size:16px;cursor:pointer">點我</button>',
-  md:'# Hello Markdown\n\n這是 **粗體**，這是 *斜體*，`code`。\n\n## 清單\n\n- 項目 A\n- 項目 B\n\n## 表格\n\n| 名稱 | 說明 |\n|------|------|\n| HTML | 網頁結構 |\n| Markdown | 輕量標記 |\n\n> 點 **▶ 執行並關閉** 查看結果。\n\n## 內嵌 Mermaid\n\n```mermaid\nflowchart LR\n    A[開始] --> B{判斷}\n    B -->|是| C[執行]\n    B -->|否| D[結束]\n```\n',
-  mm:'flowchart TD\n    A[使用者] --> B[前端]\n    B --> C[API]\n    C --> D[後端]\n    D --> E[(資料庫)]',
-  mkm:'---\ntitle: 技術地圖\nmarkmap:\n  colorFreezeLevel: 2\n---\n\n## 前端\n\n- HTML / CSS\n- JavaScript\n  - React\n  - Vue\n\n## 後端\n\n- Node.js\n- Python\n  - FastAPI\n\n## 資料庫\n\n- SQL\n- NoSQL\n  - MongoDB\n  - Redis'
-};
-
 var saved = {html:'',md:'',mm:'',mkm:''};
 
 var ed = document.getElementById('editor');
@@ -294,7 +287,7 @@ function showPlaceholder(show){
 }
 
 function openEditor(){
-  ed.value = saved[mode] || placeholders[mode];
+  ed.value = saved[mode] || '';
   document.getElementById('charCount').textContent=ed.value.length+' 字元';
   document.getElementById('modal-title').textContent='📝 '+labels[mode]+' 編輯器';
   document.getElementById('overlay').classList.add('open');
