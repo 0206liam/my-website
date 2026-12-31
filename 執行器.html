@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>全能執行器</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,sans-serif;
+  background:#1e1e2e;
+  color:#cdd6f4;
+  height:100vh;
+  height:100dvh; /* 適配手機動態網址列 */
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+
+header{
+  padding:9px 14px;
+  background:#181825;
+  border-bottom:1px solid #313244;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-shrink:0;
+  flex-wrap:wrap;
+}
+header h1{font-size:15px;font-weight:600;color:#cba6f7;white-space:nowrap;margin-right:4px}
+
+.mode-tabs{
+  display:flex;
+  gap:6px;
+  overflow-x:auto;
+  scrollbar-width:none; /* Firefox */
+  -ms-overflow-style:none; /* IE/Edge */
+}
+.mode-tabs::-webkit-scrollbar{display:none}
+.mtab{
+  padding:6px 12px;
+  border-radius:6px;
+  border:1px solid #313244;
+  background:transparent;
+  color:#7f849c;
+  cursor:pointer;
+  font-size:13px;
+  white-space:nowrap;
+  transition:all .15s;
+}
+.mtab:hover{background:#313244;color:#cdd6f4}
+.mtab.active{background:#7c3aed;border-color:#7c3aed;color:#fff}
+
+.spacer{flex:1}
+
+#mkm-status{font-size:11px;color:#585b70;white-space:nowrap}
+
+.btn{
+  padding:7px 14px;
+  border:none;
+  border-radius:6px;
+  cursor:pointer;
+  font-size:13px;
+  font-weight:500;
+  transition:opacity .15s;
+  white-space:nowrap;
+}
+.btn:hover,.btn:active{opacity:.8}
+.btn-run{background:#a6e3a1;color:#1e1e2e}
+.btn-edit{background:#89b4fa;color:#1e1e2e}
+.btn-clear{background:#313244;color:#cdd6f4}
+
+/* 預覽區全螢幕 */
+#preview-wrap{flex:1;position:relative;overflow:hidden}
+
+iframe#html-frame{position:absolute;inset:0;width:100%;height:100%;border:none;background:#fff;display:none}
+iframe#html-frame.active{display:block}
+
+#md-preview{
+  position:absolute;
+  inset:0;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  padding:28px 36px;
+  display:none;
+  background:#0f1117;
+}
+#md-preview.active{display:block}
+#md-preview h1,#md-preview h2,#md-preview h3{color:#f1f5f9;margin:1.2em 0 .4em;word-break:break-word}
+#md-preview h1{font-size:1.8em;border-bottom:2px solid #2d3148;padding-bottom:.3em}
+#md-preview h2{font-size:1.4em;border-bottom:1px solid #2d3148;padding-bottom:.2em}
+#md-preview h3{font-size:1.15em}
+#md-preview p{margin:.6em 0;color:#cbd5e1;line-height:1.6}
+#md-preview a{color:#818cf8;word-break:break-all}
+#md-preview ul,#md-preview ol{padding-left:1.5em;margin:.4em 0;color:#cbd5e1}
+#md-preview li{margin:.25em 0;line-height:1.5}
+#md-preview blockquote{border-left:3px solid #6d28d9;margin:.8em 0;padding:8px 14px;background:#1e2235;border-radius:0 6px 6px 0;color:#94a3b8}
+#md-preview code{background:#1e2235;color:#f472b6;padding:2px 5px;border-radius:4px;font-family:monospace;font-size:.87em}
+#md-preview pre{background:#1a1d2e;border:1px solid #2d3148;border-radius:8px;padding:12px 14px;overflow-x:auto;margin:.8em 0;-webkit-overflow-scrolling:touch}
+#md-preview pre code{background:none;padding:0;color:#c9d1d9}
+.table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin:.8em 0}
+#md-preview table{width:100%;border-collapse:collapse;font-size:.88em;min-width:300px}
+#md-preview th{background:#1e2235;color:#a78bfa;padding:8px 12px;border:1px solid #2d3148;text-align:left}
+#md-preview td{padding:7px 12px;border:1px solid #2d3148;color:#cbd5e1}
+#md-preview tr:nth-child(even) td{background:#151722}
+#md-preview hr{border:none;border-top:1px solid #2d3148;margin:1.2em 0}
+.mermaid-wrap{background:#1a1d2e;border:1px solid #2d3148;border-radius:8px;padding:14px;margin:.8em 0;text-align:center;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.error-msg{color:#f87171;background:#2d1515;border:1px solid #7f1d1d;border-radius:6px;padding:10px 14px;font-family:monospace;font-size:12px;white-space:pre-wrap;margin:.8em 0}
+
+#markmap-pane{position:absolute;inset:0;display:none;background:#0f1117;touch-action:none}
+#markmap-pane.active{display:block}
+#markmap-pane svg{width:100%;height:100%;display:block}
+
+/* 空白提示 */
+#placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#45475a;pointer-events:none;padding:20px;text-align:center}
+#placeholder.hidden{display:none}
+#placeholder .big{font-size:48px}
+#placeholder p{font-size:14px}
+
+/* 彈出編輯器 */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:100;align-items:center;justify-content:center}
+.overlay.open{display:flex}
+.modal{
+  background:#1e1e2e;
+  border:1px solid #313244;
+  border-radius:12px;
+  width:min(700px,95vw);
+  height:min(560px,90dvh);
+  display:flex;
+  flex-direction:column;
+  box-shadow:0 20px 60px rgba(0,0,0,.7);
+}
+.modal-header{padding:10px 14px;background:#181825;border-radius:12px 12px 0 0;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #313244;gap:8px}
+.modal-header span{font-size:14px;color:#cba6f7;font-weight:600;flex:1}
+.modal-header small{font-size:11px;color:#585b70;white-space:nowrap}
+.close-btn{background:#313244;border:none;color:#cdd6f4;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.close-btn:hover,.close-btn:active{background:#45475a}
+.modal textarea{
+  flex:1;
+  background:#181825;
+  color:#cdd6f4;
+  border:none;
+  outline:none;
+  padding:14px;
+  font-family:'Courier New',monospace;
+  font-size:14px;
+  line-height:1.6;
+  resize:none;
+}
+.modal-footer{padding:10px 12px;background:#181825;border-radius:0 0 12px 12px;border-top:1px solid #313244;display:flex;gap:8px;align-items:center}
+#runStatus{font-size:12px;color:#a6e3a1}
+#charCount{font-size:12px;color:#585b70;margin-left:auto}
+
+::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-thumb{background:#2d3148;border-radius:3px}
+
+/* 📱 手機版響應式樣式 */
+@media (max-width: 640px) {
+  header {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  header h1 {
+    font-size: 14px;
+  }
+  #mkm-status {
+    font-size: 10px;
+  }
+  .btn-edit {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .mode-tabs {
+    order: 3; /* 移到第二列 */
+    width: 100%;
+    padding-top: 2px;
+  }
+  .mtab {
+    flex: 1;
+    text-align: center;
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+  #md-preview {
+    padding: 16px;
+  }
+  .modal {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
+  }
+  .modal-header, .modal-footer {
+    border-radius: 0;
+  }
+  .modal-header small {
+    display: none; /* 手機隱藏鍵盤快捷鍵提示 */
+  }
+  .modal textarea {
+    font-size: 16px; /* 防止 iOS Safari 自動縮放畫面 */
+  }
+  .modal-footer .btn {
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ 全能執行器</h1>
+  <div class="mode-tabs">
+    <button class="mtab active" id="tab-html" onclick="switchMode('html')">HTML</button>
+    <button class="mtab"        id="tab-md"   onclick="switchMode('md')">Markdown</button>
+    <button class="mtab"        id="tab-mm"   onclick="switchMode('mm')">Mermaid</button>
+    <button class="mtab"        id="tab-mkm"  onclick="switchMode('mkm')">Markmap</button>
+  </div>
+  <div class="spacer"></div>
+  <span id="mkm-status">載入 markmap…</span>
+  <button class="btn btn-edit" onclick="openEditor()">✏️ 編輯程式碼</button>
+</header>
+
+<div id="preview-wrap">
+  <div id="placeholder">
+    <div class="big">⚡</div>
+    <p>選擇模式，點「編輯程式碼」開始</p>
+  </div>
+  <iframe id="html-frame" sandbox="allow-scripts allow-same-origin allow-modals allow-forms"></iframe>
+  <div id="md-preview"></div>
+  <div id="markmap-pane"><svg id="mm-svg"></svg></div>
+</div>
+
+<!-- 彈出編輯器 -->
+<div class="overlay" id="overlay" onclick="handleOverlay(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <span id="modal-title">📝 編輯器</span>
+      <small>Ctrl+Enter 執行 | Esc 關閉</small>
+      <button class="close-btn" onclick="closeEditor()">✕</button>
+    </div>
+    <textarea id="editor" spellcheck="false" placeholder="在此輸入程式碼…"></textarea>
+    <div class="modal-footer">
+      <span id="runStatus"></span>
+      <span id="charCount">0 字元</span>
+      <button class="btn btn-clear" onclick="clearCode()">清除</button>
+      <button class="btn btn-run"   onclick="runAndClose()">▶ 執行並關閉</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var mode = 'html';
+var markmapReady = false;
+
+var labels = {html:'HTML',md:'Markdown',mm:'Mermaid',mkm:'Markmap'};
+var saved = {html:'',md:'',mm:'',mkm:''};
+
+var ed = document.getElementById('editor');
+ed.addEventListener('input', function(){document.getElementById('charCount').textContent=ed.value.length+' 字元';});
+ed.addEventListener('keydown', function(e){
+  if(e.key==='Tab'){e.preventDefault();var s=ed.selectionStart;ed.value=ed.value.substring(0,s)+'  '+ed.value.substring(ed.selectionEnd);ed.selectionStart=ed.selectionEnd=s+2;}
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){runAndClose();}
+  if(e.key==='Escape'){closeEditor();}
+});
+
+function switchMode(m){
+  mode=m;
+  ['html','md','mm','mkm'].forEach(function(k){document.getElementById('tab-'+k).classList.toggle('active',k===m);});
+  document.getElementById('modal-title').textContent='📝 '+labels[m]+' 編輯器';
+  clearPreviews();
+  showPlaceholder(true);
+  openEditor();
+}
+
+function clearPreviews(){
+  document.getElementById('html-frame').classList.remove('active');
+  document.getElementById('md-preview').classList.remove('active');
+  document.getElementById('md-preview').innerHTML='';
+  document.getElementById('markmap-pane').classList.remove('active');
+  resetMmSvg();
+}
+
+function showPlaceholder(show){
+  document.getElementById('placeholder').classList.toggle('hidden',!show);
+}
+
+function openEditor(){
+  ed.value = saved[mode] || '';
+  document.getElementById('charCount').textContent=ed.value.length+' 字元';
+  document.getElementById('modal-title').textContent='📝 '+labels[mode]+' 編輯器';
+  document.getElementById('overlay').classList.add('open');
+  if(window.innerWidth > 640){
+    setTimeout(function(){ed.focus();},50);
+  }
+}
+
+function closeEditor(){document.getElementById('overlay').classList.remove('open');}
+
+function handleOverlay(e){if(e.target===document.getElementById('overlay'))closeEditor();}
+
+function clearCode(){ed.value='';document.getElementById('charCount').textContent='0 字元';}
+
+function runAndClose(){
+  saved[mode]=ed.value;
+  closeEditor();
+  doRender(ed.value.trim());
+}
+
+function showStatus(msg,ok){
+  var el=document.getElementById('runStatus');
+  el.textContent=msg;
+  el.style.color=ok?'#a6e3a1':'#f38ba8';
+  setTimeout(function(){el.textContent='';},2000);
+}
+
+function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+async function doRender(src){
+  clearPreviews();
+  showPlaceholder(false);
+
+  if(mode==='html'){
+    var f=document.getElementById('html-frame');
+    f.classList.add('active');
+    f.src='about:blank';
+    setTimeout(function(){f.srcdoc=src;},40);
+    return;
+  }
+
+  if(mode==='mkm'){
+    if(!markmapReady){alert('Markmap 尚未就緒，請稍後再試。');showPlaceholder(true);return;}
+    document.getElementById('markmap-pane').classList.add('active');
+    try{
+      var T=markmap.Transformer||(markmap.default&&markmap.default.Transformer);
+      var M=markmap.Markmap||(markmap.default&&markmap.default.Markmap);
+      var res=new T().transform(src);
+      var mm2=M.create(document.getElementById('mm-svg'),{colorFreezeLevel:2,duration:400,maxWidth:260,zoom:true,pan:true},res.root);
+      setTimeout(function(){mm2.fit();},150);
+    }catch(e){
+      document.getElementById('markmap-pane').classList.remove('active');
+      showPlaceholder(true);
+      alert('Markmap 錯誤：'+(e.message||e));
+    }
+    return;
+  }
+
+  var out=document.getElementById('md-preview');
+  out.classList.add('active');
+
+  if(mode==='md'){
+    if(typeof marked==='undefined'){alert('marked 未就緒');return;}
+    var blocks=[];
+    var proc=src.replace(/```mermaid\n([\s\S]*?)```/g,function(_,code){blocks.push(code.trim());return '\n%%MRM'+(blocks.length-1)+'%%\n';});
+    var html=marked.parse(proc);
+    html=html.replace(/<table>/g,'<div class="table-wrap"><table>').replace(/<\/table>/g,'</table></div>');
+    blocks.forEach(function(code,i){
+      var w='<div class="mermaid-wrap"><div class="mermaid">'+escHtml(code)+'</div></div>';
+      html=html.replace('<p>%%MRM'+i+'%%</p>',w).replace('%%MRM'+i+'%%',w);
+    });
+    out.innerHTML=html;
+    if(blocks.length&&typeof mermaid!=='undefined') await runMermaid(out);
+  } else {
+    if(typeof mermaid==='undefined'){alert('mermaid 未就緒');return;}
+    out.innerHTML='<div class="mermaid-wrap"><div class="mermaid">'+escHtml(src)+'</div></div>';
+    await runMermaid(out);
+  }
+}
+
+async function runMermaid(container){
+  var nodes=Array.from(container.querySelectorAll('.mermaid'));
+  for(var i=0;i<nodes.length;i++){
+    try{await mermaid.run({nodes:[nodes[i]]});}
+    catch(e){nodes[i].innerHTML='<div class="error-msg">⚠️ '+(e.message||e)+'</div>';}
+  }
+}
+
+function resetMmSvg(){
+  var pane=document.getElementById('markmap-pane');
+  var old=document.getElementById('mm-svg');
+  if(old)pane.removeChild(old);
+  var s=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  s.id='mm-svg';pane.appendChild(s);
+}
+
+window.addEventListener('load',function(){
+  if(typeof mermaid!=='undefined'){
+    mermaid.initialize({startOnLoad:false,theme:'dark',themeVariables:{primaryColor:'#6d28d9',primaryTextColor:'#e2e8f0',primaryBorderColor:'#7c3aed',lineColor:'#818cf8',secondaryColor:'#1e2235',mainBkg:'#1a1d2e',fontFamily:'sans-serif'}});
+  }
+  loadScript(['https://unpkg.com/markmap-autoloader@0.16.4/dist/index.js']).then(function(ok){
+    if(!ok)return loadScript(['https://unpkg.com/d3@7/dist/d3.min.js']).then(function(){return loadScript(['https://unpkg.com/markmap-lib@0.16.4/dist/browser/index.js']);}).then(function(){return loadScript(['https://unpkg.com/markmap-view@0.16.4/dist/browser/index.js']);});
+    return ok;
+  }).then(function(){
+    var ready=typeof markmap!=='undefined'&&(markmap.Transformer||(markmap.default&&markmap.default.Transformer));
+    markmapReady=!!ready;
+    document.getElementById('mkm-status').textContent=ready?'✅ Markmap 就緒':'⚠️ Markmap 載入失敗';
+    setTimeout(function(){document.getElementById('mkm-status').textContent='';},3000);
+  }).catch(function(){document.getElementById('mkm-status').textContent='⚠️ Markmap 載入失敗';});
+});
+
+function loadScript(urls){
+  var i=0;
+  return new Promise(function(resolve){
+    function tryNext(){if(i>=urls.length){resolve(false);return;}var s=document.createElement('script');s.src=urls[i++];s.onload=function(){resolve(true);};s.onerror=function(){tryNext();};document.head.appendChild(s);}
+    tryNext();
+  });
+}
+</script>
+</body>
+</html>
