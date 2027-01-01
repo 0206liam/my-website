@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>正中央對焦偵測器 + 相似度分組（pHash + dHash）</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --border: #334155;
+    }
+- { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    p.desc { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      text-align: center;
+      background: rgba(30, 41, 59, 0.55);
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .dropzone.dragover { border-color: var(--accent); background: rgba(56, 189, 248, 0.12); }
+    .dropzone.disabled { opacity: 0.55; pointer-events: none; }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin: 16px 0;
+      background: var(--panel);
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+    .hint { font-size: 11px; color: #cbd5e1; }
+    input[type="number"], select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+    button {
+      background: var(--accent);
+      color: #062033;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.secondary { background: var(--panel); color: var(--text); border: 1px solid var(--border); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .progress { color: var(--muted); font-size: 14px; margin-left: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--panel);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    th, td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; font-size: 13px; vertical-align: middle; }
+    th { background: rgba(15, 23, 42, 0.7); color: var(--muted); }
+    .thumb-btn {
+      padding: 0;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      display: inline-flex;
+      cursor: zoom-in;
+    }
+    .thumb-btn:hover { border-color: var(--accent); }
+    .thumb {
+      width: 48px;
+      height: 48px;
+      display: block;
+      object-fit: cover;
+      background: #000;
+    }
+    .badge { padding: 3px 8px; border-radius: 999px; font-weight: 700; font-size: 12px; display: inline-block; }
+    .ok { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .warn { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+    .bad { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+    .err { background: rgba(148, 163, 184, 0.22); color: #cbd5e1; }
+    .grp-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 12px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
+    }
+    .anchor-tag {
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 999px;
+      padding: 1px 7px;
+      margin-left: 6px;
+      display: inline-block;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+    .group-sep td {
+      border-top: 2px solid var(--accent);
+    }
+
+    /* 原圖檢視燈箱 */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 999;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox-card {
+      position: relative;
+      max-width: min(92vw, 1280px);
+      max-height: 90vh;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .lightbox-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .lightbox-title { color: var(--text); font-weight: 700; word-break: break-all; }
+    .lightbox-close {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .lightbox-img {
+      max-width: 100%;
+      max-height: calc(90vh - 84px);
+      object-fit: contain;
+      border-radius: 8px;
+      background: #000;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>正中央對焦偵測器 + 相似度分組（pHash + dHash）</h1>
+    <p class="desc">本機端運算。先完成全體互比與錨點收斂（含組內改選錨點、抽員重投與落單互認），再以最終錨點計算相似度。調整設定後點「重新套用門檻」生效。</p>
+
+    <div id="dropzone" class="dropzone">
+      <strong>拖曳照片／多張照片到此處</strong>，或點擊選擇檔案
+      <input id="fileInput" type="file" accept="image/*" multiple hidden />
+    </div>
+
+    <div class="controls">
+      <label>
+        正方形邊長比例（0.02 ~ 1）
+        <input id="ratioInput" type="number" step="0.05" min="0.02" max="1" value="0.1" />
+      </label>
+      <label>
+        垂直中心微調（-0.3 ~ 0.3）
+        <input id="yOffsetInput" type="number" step="0.05" min="-0.3" max="0.3" value="0" />
+      </label>
+      <label>
+        判定「失焦」上限
+        <input id="badInput" type="number" step="10" min="0" value="120" />
+      </label>
+      <label>
+        判定「清楚」下限
+        <input id="okInput" type="number" step="10" min="0" value="300" />
+      </label>
+      <label>
+        相似度分組門檻（% ，≥ 即同組）
+        <input id="simInput" type="number" step="1" min="0" max="100" value="62" />
+      </label>
+      <label>
+        pHash 權重（0 ~ 100%）
+        <input id="pWeightInput" type="number" step="5" min="0" max="100" value="65" />
+        <span id="dWeightHint" class="hint">dHash 自動對應：35%</span>
+      </label>
+      <label>
+        篩選顯示
+        <select id="filterSelect">
+          <option value="all">全部</option>
+          <option value="grouped">只看有同組（≥2張）</option>
+          <option value="blurry">只看失焦</option>
+          <option value="review">只看需複核</option>
+          <option value="sharp">只看清楚</option>
+          <option value="error">只看讀取失敗</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="actions">
+      <button id="recalcBtn" class="secondary" disabled>重新套用門檻</button>
+      <button id="sortBtn" class="secondary" disabled>排序：分組 → 分數</button>
+      <button id="exportBtn" disabled>匯出 CSV</button>
+      <span id="progressText" class="progress">尚未載入照片</span>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>群組</th>
+          <th>裁切預覽</th>
+          <th>檔名（原圖尺寸）</th>
+          <th>與錨點相似度</th>
+          <th>Laplacian 分數</th>
+          <th>狀態</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="整張原圖檢視">
+    <div class="lightbox-card">
+      <div class="lightbox-top">
+        <div>
+          <span id="lightboxTitle" class="lightbox-title"></span>
+          <span id="lightboxMeta"></span>
+        </div>
+        <button id="lightboxClose" class="lightbox-close" type="button">✕ 關閉 (Esc)</button>
+      </div>
+      <img id="lightboxImg" class="lightbox-img" alt="整張原圖" />
+    </div>
+  </div>
+
+  <script>
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const ratioInput = document.getElementById("ratioInput");
+    const yOffsetInput = document.getElementById("yOffsetInput");
+    const badInput = document.getElementById("badInput");
+    const okInput = document.getElementById("okInput");
+    const simInput = document.getElementById("simInput");
+    const pWeightInput = document.getElementById("pWeightInput");
+    const dWeightHint = document.getElementById("dWeightHint");
+    const filterSelect = document.getElementById("filterSelect");
+    const recalcBtn = document.getElementById("recalcBtn");
+    const sortBtn = document.getElementById("sortBtn");
+    const exportBtn = document.getElementById("exportBtn");
+    const progressText = document.getElementById("progressText");
+    const tbody = document.getElementById("tbody");
+
+    const lightbox = document.getElementById("lightbox");
+    const lightboxTitle = document.getElementById("lightboxTitle");
+    const lightboxMeta = document.getElementById("lightboxMeta");
+    const lightboxImg = document.getElementById("lightboxImg");
+    const lightboxClose = document.getElementById("lightboxClose");
+
+    let sourceFiles = [];
+    let results = [];
+    let sortMode = "group"; // "group" | "scoreAsc" | "scoreDesc"
+    let isProcessing = false;
+    let batchId = 0;
+    let activeObjectUrl = null;
+
+    let appliedSettings = {
+      ratio: 0.1,
+      yOffset: 0,
+      bad: 120,
+      ok: 300,
+      simThreshold: 62,
+      pWeight: 65,
+      filter: "all"
+    };
+
+    const sortLabels = {
+      group: "排序：分組 → 分數",
+      scoreAsc: "排序：分數（低→高）",
+      scoreDesc: "排序：分數（高→低）"
+    };
+
+    const DCT_SIZE = 32;
+    const DCT_COS = new Float32Array(8 * DCT_SIZE);
+    for (let u = 0; u < 8; u++) {
+      for (let x = 0; x < DCT_SIZE; x++) {
+        DCT_COS[u * DCT_SIZE + x] = Math.cos(((2 * x + 1) * u * Math.PI) / (2 * DCT_SIZE));
+      }
+    }
+
+    function syncWeightHint() {
+      const p = Math.min(100, Math.max(0, parseNumOrFallback(pWeightInput.value, 65)));
+      const d = 100 - p;
+      dWeightHint.textContent = `dHash 自動對應：${d}%`;
+    }
+    pWeightInput.addEventListener("input", syncWeightHint);
+    syncWeightHint();
+
+    function syncSortButton() {
+      sortBtn.textContent = sortLabels[sortMode];
+    }
+
+    function openLightbox(index) {
+      const item = results[index];
+      if (!item || !item.file) return;
+      closeLightbox();
+      activeObjectUrl = URL.createObjectURL(item.file);
+      lightboxImg.src = activeObjectUrl;
+      lightboxTitle.textContent = item.name;
+      const anchorNote = item.isAnchor && item.groupSize > 1 ? "｜★錨點" : "";
+      const simNote = item.groupSize > 1 ? `｜與錨點相似度 ${item.anchorSim.toFixed(1)}%` : "";
+      lightboxMeta.textContent = ` G${item.groupId}（${item.groupSize}張）${anchorNote}${simNote}｜Laplacian ${item.score < 0 ? "-" : item.score.toFixed(2)}`;
+      lightbox.classList.add("open");
+    }
+
+    function closeLightbox() {
+      lightbox.classList.remove("open");
+      lightboxImg.removeAttribute("src");
+      if (activeObjectUrl) {
+        URL.revokeObjectURL(activeObjectUrl);
+        activeObjectUrl = null;
+      }
+    }
+
+    lightboxClose.addEventListener("click", closeLightbox);
+    lightbox.addEventListener("click", (e) => { if (e.target === lightbox) closeLightbox(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && lightbox.classList.contains("open")) closeLightbox(); });
+
+    function setBusyState(busy) {
+      isProcessing = busy;
+      dropzone.classList.toggle("disabled", busy);
+      fileInput.disabled = busy;
+      ratioInput.disabled = busy;
+      yOffsetInput.disabled = busy;
+      badInput.disabled = busy;
+      okInput.disabled = busy;
+      simInput.disabled = busy;
+      pWeightInput.disabled = busy;
+      filterSelect.disabled = busy;
+      recalcBtn.disabled = busy || sourceFiles.length === 0;
+      sortBtn.disabled = busy || results.length === 0;
+      exportBtn.disabled = busy || results.length === 0;
+    }
+
+    function parseNumOrFallback(raw, fallback) {
+      const trimmed = String(raw ?? "").trim();
+      if (trimmed === "") return fallback;
+      const n = Number(trimmed);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function readAndClampInputs() {
+      const ratio = Math.min(1, Math.max(0.02, parseNumOrFallback(ratioInput.value, 0.1)));
+      const yOffset = Math.min(0.3, Math.max(-0.3, parseNumOrFallback(yOffsetInput.value, 0)));
+      const bad = Math.max(0, parseNumOrFallback(badInput.value, 120));
+      const ok = Math.max(0, parseNumOrFallback(okInput.value, 300));
+      const simThreshold = Math.min(100, Math.max(0, parseNumOrFallback(simInput.value, 62)));
+      const pWeight = Math.min(100, Math.max(0, parseNumOrFallback(pWeightInput.value, 65)));
+      const filter = filterSelect.value || "all";
+
+      ratioInput.value = ratio;
+      yOffsetInput.value = yOffset;
+      badInput.value = bad;
+      okInput.value = ok;
+      simInput.value = simThreshold;
+      pWeightInput.value = pWeight;
+      syncWeightHint();
+
+      return { ratio, yOffset, bad, ok, simThreshold, pWeight, filter };
+    }
+
+    dropzone.addEventListener("click", () => { if (!isProcessing) fileInput.click(); });
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); if (!isProcessing) dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (isProcessing) return;
+      const files = [...e.dataTransfer.files].filter(f => f.type.startsWith("image/"));
+      if (files.length) startNewBatch(files);
+    });
+    fileInput.addEventListener("change", () => {
+      if (isProcessing) { fileInput.value = ""; return; }
+      const files = [...fileInput.files].filter(f => f.type.startsWith("image/"));
+      if (files.length) startNewBatch(files);
+      fileInput.value = "";
+    });
+
+    function computeLaplacianVariance(gray, w, h) {
+      const lap = new Float32Array(w * h);
+      let sum = 0, sumSq = 0, count = 0;
+      for (let y = 1; y < h - 1; y++) {
+        const row = y * w;
+        for (let x = 1; x < w - 1; x++) {
+          const i = row + x;
+          const v = -4 * gray[i] + gray[i - 1] + gray[i + 1] + gray[i - w] + gray[i + w];
+          lap[i] = v;
+          sum += v;
+          count++;
+        }
+      }
+      const mean = sum / Math.max(1, count);
+      for (let y = 1; y < h - 1; y++) {
+        const row = y * w;
+        for (let x = 1; x < w - 1; x++) {
+          const d = lap[row + x] - mean;
+          sumSq += d * d;
+        }
+      }
+      return sumSq / Math.max(1, count);
+    }
+
+    function computeDHash64(bitmap) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 9;
+      canvas.height = 8;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(bitmap, 0, 0, 9, 8);
+      const data = ctx.getImageData(0, 0, 9, 8).data;
+
+      const gray = new Float32Array(72);
+      for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+        gray[p] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      }
+
+      let hi = 0 >>> 0, lo = 0 >>> 0, bit = 0;
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          const v = gray[y * 9 + x] > gray[y * 9 + x + 1] ? 1 : 0;
+          if (bit < 32) {
+            if (v) hi |= (1 << (31 - bit));
+          } else {
+            if (v) lo |= (1 << (63 - bit));
+          }
+          bit++;
+        }
+      }
+      return [hi >>> 0, lo >>> 0];
+    }
+
+    function computePHash64(bitmap) {
+      const canvas = document.createElement("canvas");
+      canvas.width = DCT_SIZE;
+      canvas.height = DCT_SIZE;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(bitmap, 0, 0, DCT_SIZE, DCT_SIZE);
+      const data = ctx.getImageData(0, 0, DCT_SIZE, DCT_SIZE).data;
+
+      const gray = new Float32Array(DCT_SIZE * DCT_SIZE);
+      for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+        gray[p] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      }
+
+      const rowDct = new Float32Array(DCT_SIZE * 8);
+      for (let y = 0; y < DCT_SIZE; y++) {
+        const yBase = y * DCT_SIZE;
+        const rBase = y * 8;
+        for (let u = 0; u < 8; u++) {
+          let sum = 0;
+          const cBase = u * DCT_SIZE;
+          for (let x = 0; x < DCT_SIZE; x++) {
+            sum += gray[yBase + x] * DCT_COS[cBase + x];
+          }
+          rowDct[rBase + u] = sum;
+        }
+      }
+
+      const vals = new Float32Array(64);
+      const acVals = [];
+      for (let v = 0; v < 8; v++) {
+        const cBase = v * DCT_SIZE;
+        for (let u = 0; u < 8; u++) {
+          let sum = 0;
+          for (let y = 0; y < DCT_SIZE; y++) {
+            sum += rowDct[y * 8 + u] * DCT_COS[cBase + y];
+          }
+          const idx = v * 8 + u;
+          vals[idx] = sum;
+          if (idx > 0) acVals.push(sum);
+        }
+      }
+
+      acVals.sort((a, b) => a - b);
+      const median = acVals[Math.floor(acVals.length / 2)];
+
+      let hi = 0 >>> 0, lo = 0 >>> 0;
+      for (let bit = 0; bit < 64; bit++) {
+        const on = vals[bit] > median ? 1 : 0;
+        if (bit < 32) {
+          if (on) hi |= (1 << (31 - bit));
+        } else {
+          if (on) lo |= (1 << (63 - bit));
+        }
+      }
+      return [hi >>> 0, lo >>> 0];
+    }
+
+    function popcount32(n) {
+      n = n - ((n >>> 1) & 0x55555555);
+      n = (n & 0x33333333) + ((n >>> 2) & 0x33333333);
+      return (((n + (n >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+    }
+
+    function hashSimPct(h1, h2) {
+      if (!h1 || !h2) return 0;
+      const dist = popcount32((h1[0] ^ h2[0]) >>> 0) + popcount32((h1[1] ^ h2[1]) >>> 0);
+      return ((64 - dist) / 64) * 100;
+    }
+
+    function calcCombinedSimPct(a, b, pWeightPct = 65) {
+      if (!a.phash || !b.phash || !a.dhash || !b.dhash) return 0;
+      const pWeight = Math.min(100, Math.max(0, pWeightPct)) / 100;
+      const dWeight = 1 - pWeight;
+      const pSim = hashSimPct(a.phash, b.phash);
+      const dSim = hashSimPct(a.dhash, b.dhash);
+      return pSim * pWeight + dSim * dWeight;
+    }
+
+    async function loadBitmapWithExif(file) {
+      try {
+        return await createImageBitmap(file, { imageOrientation: "from-image" });
+      } catch {
+        return await createImageBitmap(file);
+      }
+    }
+
+    async function analyzeFile(file, ratio, yOffset) {
+      const bitmap = await loadBitmapWithExif(file);
+      const W = bitmap.width;
+      const H = bitmap.height;
+
+      const dhash = computeDHash64(bitmap);
+      const phash = computePHash64(bitmap);
+
+      const baseSide = Math.min(W, H);
+      const cropSide = Math.max(16, Math.round(baseSide * ratio));
+      const cx = W / 2;
+      const cy = H * (0.5 + yOffset);
+      const cropX = Math.max(0, Math.min(W - cropSide, Math.round(cx - cropSide / 2)));
+      const cropY = Math.max(0, Math.min(H - cropSide, Math.round(cy - cropSide / 2)));
+
+      const outSide = Math.min(256, cropSide);
+      const canvas = document.createElement("canvas");
+      canvas.width = outSide;
+      canvas.height = outSide;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(bitmap, cropX, cropY, cropSide, cropSide, 0, 0, outSide, outSide);
+      bitmap.close();
+
+      const data = ctx.getImageData(0, 0, outSide, outSide).data;
+      const gray = new Float32Array(outSide * outSide);
+      for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+        gray[p] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      }
+
+      const score = computeLaplacianVariance(gray, outSide, outSide);
+      const previewUrl = canvas.toDataURL("image/jpeg", 0.8);
+
+      return {
+        file,
+        name: file.name,
+        dims: `${W}×${H}`,
+        cropSide,
+        score,
+        previewUrl,
+        dhash,
+        phash,
+        totalSim: 0,
+        groupId: 0,
+        groupSize: 1,
+        anchorName: "",
+        anchorSim: 0,
+        isAnchor: false
+      };
+    }
+
+    function applyGrouping(thresholdPct, pWeightPct = 65) {
+      const n = results.length;
+      if (n === 0) return;
+
+      const valid = results.map(r => Boolean(r.phash && r.dhash));
+      const simMatrix = Array.from({ length: n }, () => new Float32Array(n));
+      const totalSim = new Float64Array(n);
+      const bestMatchIdx = new Int32Array(n).fill(-1);
+      const bestMatchSim = new Float32Array(n);
+
+      // 步驟 1：全體兩兩比對 + 每張照片的總相關性
+      for (let i = 0; i < n; i++) {
+        if (!valid[i]) continue;
+        for (let j = i + 1; j < n; j++) {
+          if (!valid[j]) continue;
+          const sim = calcCombinedSimPct(results[i], results[j], pWeightPct);
+          simMatrix[i][j] = sim;
+          simMatrix[j][i] = sim;
+          totalSim[i] += sim;
+          totalSim[j] += sim;
+          if (sim > bestMatchSim[i]) { bestMatchSim[i] = sim; bestMatchIdx[i] = j; }
+          if (sim > bestMatchSim[j]) { bestMatchSim[j] = sim; bestMatchIdx[j] = i; }
+        }
+      }
+
+      for (let i = 0; i < n; i++) results[i].totalSim = totalSim[i];
+
+      // 步驟 2：依總相關性由高到低排序（失敗檔排最後）
+      const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => {
+        if (valid[a] !== valid[b]) return valid[b] - valid[a];
+        if (totalSim[b] !== totalSim[a]) return totalSim[b] - totalSim[a];
+        return results[b].score - results[a].score;
+      });
+
+      const assigned = new Uint8Array(n);
+      const groupOf = new Int32Array(n).fill(-1);
+      let groups = []; // { anchorIdx, members: [] }
+
+      function addToGroup(gIdx, memberIdx) {
+        assigned[memberIdx] = 1;
+        groupOf[memberIdx] = gIdx;
+        groups[gIdx].members.push(memberIdx);
+      }
+
+      // 步驟 3：挑組長，用「組員視角全場最高相關」搶人；沒搶到任何人則不建組，退回步驟 4
+      for (const leaderIdx of order) {
+        if (!valid[leaderIdx] || assigned[leaderIdx]) continue;
+
+        const claimed = [];
+        for (const candIdx of order) {
+          if (!valid[candIdx] || assigned[candIdx] || candIdx === leaderIdx) continue;
+          const simWithLeader = simMatrix[candIdx][leaderIdx];
+          if (simWithLeader < thresholdPct) continue;
+          if (bestMatchIdx[candIdx] === leaderIdx || Math.abs(simWithLeader - bestMatchSim[candIdx]) < 1e-6) {
+            claimed.push(candIdx);
+          }
+        }
+
+        if (claimed.length > 0) {
+          const gIdx = groups.length;
+          groups.push({ anchorIdx: leaderIdx, members: [] });
+          addToGroup(gIdx, leaderIdx);
+          for (const candIdx of claimed) addToGroup(gIdx, candIdx);
+        }
+      }
+
+      // 步驟 4：收尾處理所有尚未分組的有效照片
+      for (const remIdx of order) {
+        if (!valid[remIdx] || assigned[remIdx]) continue;
+        const targetIdx = bestMatchIdx[remIdx];
+        const targetSim = bestMatchSim[remIdx];
+
+        if (targetIdx < 0 || targetSim < thresholdPct) {
+          const gIdx = groups.length;
+          groups.push({ anchorIdx: remIdx, members: [] });
+          addToGroup(gIdx, remIdx);
+        } else if (assigned[targetIdx]) {
+          addToGroup(groupOf[targetIdx], remIdx);
+        } else {
+          const gIdx = groups.length;
+          groups.push({ anchorIdx: remIdx, members: [] });
+          addToGroup(gIdx, remIdx);
+          addToGroup(gIdx, targetIdx);
+        }
+      }
+
+      // 讀取失敗檔各自落單
+      for (let i = 0; i < n; i++) {
+        if (!assigned[i]) {
+          const gIdx = groups.length;
+          groups.push({ anchorIdx: i, members: [] });
+          addToGroup(gIdx, i);
+        }
+      }
+
+      // 步驟 7：重新檢視每個組別，累加組內相關性總和，改選組長
+      for (const g of groups) {
+        if (g.members.length <= 1) continue;
+        let bestLeader = g.anchorIdx;
+        let bestIntraSum = -1;
+        for (const m of g.members) {
+          if (!valid[m]) continue;
+          let sum = 0;
+          for (const o of g.members) {
+            if (m === o || !valid[o]) continue;
+            sum += simMatrix[m][o];
+          }
+          if (
+            sum > bestIntraSum ||
+            (Math.abs(sum - bestIntraSum) < 1e-6 &&
+              (totalSim[m] > totalSim[bestLeader] ||
+                (totalSim[m] === totalSim[bestLeader] && results[m].score > results[bestLeader].score)))
+          ) {
+            bestIntraSum = sum;
+            bestLeader = m;
+          }
+        }
+        g.anchorIdx = bestLeader;
+      }
+
+      // 步驟 8：抽員重投
+      // 原本有多人組的「組員」全部抽出來丟進池中（不含落單者）；原本的「新組長」（含原本就單飛者）先留下當錨點
+      const anchorGroups = [];
+      const invalidGroups = [];
+      const memberPool = [];
+      const soloSet = new Set();
+
+      for (const g of groups) {
+        if (g.members.length > 1) {
+          const leader = g.anchorIdx;
+          anchorGroups.push({ anchorIdx: leader, members: [leader] });
+          for (const m of g.members) {
+            if (m !== leader) memberPool.push(m);
+          }
+        } else {
+          const only = g.members[0];
+          if (valid[only]) {
+            anchorGroups.push({ anchorIdx: only, members: [only] });
+          } else {
+            invalidGroups.push({ anchorIdx: only, members: [only] });
+          }
+        }
+      }
+
+      const anchorGroupByIdx = new Map(anchorGroups.map(ag => [ag.anchorIdx, ag]));
+
+      for (const m of memberPool) {
+        if (!valid[m]) {
+          invalidGroups.push({ anchorIdx: m, members: [m] });
+          continue;
+        }
+        let bestAnchor = null;
+        let bestSim = -1;
+        for (const ag of anchorGroups) {
+          if (ag.anchorIdx === m || !valid[ag.anchorIdx]) continue;
+          const sim = simMatrix[m][ag.anchorIdx];
+          if (sim >= thresholdPct && sim > bestSim) {
+            bestSim = sim;
+            bestAnchor = ag;
+          }
+        }
+        if (bestAnchor) {
+          bestAnchor.members.push(m);
+        } else {
+          soloSet.add(m);
+        }
+      }
+
+      // 步驟 9：剩下的落單者（含目前仍為單張的落單組長）依 totalSim 由高到低，
+      // 找跟自己相似度最高且 >= thresholdPct 的組長（含落單組長，此步驟視自己為組員）；無達標則自成一組
+      const soloCandidates = new Set(soloSet);
+      for (const ag of anchorGroups) {
+        if (valid[ag.anchorIdx] && ag.members.length === 1) {
+          soloCandidates.add(ag.anchorIdx);
+        }
+      }
+
+      const soloOrder = [...soloCandidates].sort((a, b) => totalSim[b] - totalSim[a]);
+      for (const m of soloOrder) {
+        if (!soloCandidates.has(m) || !valid[m]) continue;
+
+        let bestAnchor = null;
+        let bestSim = -1;
+        for (const ag of anchorGroups) {
+          if (ag.anchorIdx === m || !valid[ag.anchorIdx]) continue;
+          const sim = simMatrix[m][ag.anchorIdx];
+          if (sim >= thresholdPct && sim > bestSim) {
+            bestSim = sim;
+            bestAnchor = ag;
+          }
+        }
+
+        if (bestAnchor) {
+          bestAnchor.members.push(m);
+          soloCandidates.delete(bestAnchor.anchorIdx); // 有人加入，就不再是落單者
+          const ownGroup = anchorGroupByIdx.get(m);
+          if (ownGroup && ownGroup.members.length === 1) {
+            const idxInAnchorGroups = anchorGroups.indexOf(ownGroup);
+            if (idxInAnchorGroups >= 0) anchorGroups.splice(idxInAnchorGroups, 1);
+            anchorGroupByIdx.delete(m);
+          }
+          soloCandidates.delete(m);
+          soloSet.delete(m);
+        } else {
+          if (!anchorGroupByIdx.has(m)) {
+            const newGroup = { anchorIdx: m, members: [m] };
+            anchorGroups.push(newGroup);
+            anchorGroupByIdx.set(m, newGroup);
+          }
+          soloCandidates.delete(m);
+          soloSet.delete(m);
+        }
+      }
+
+      groups = [...anchorGroups, ...invalidGroups];
+
+      // 最終編號：依群組大小編號 G1, G2... 並計算「與錨點相似度」
+      groups.sort((a, b) =>
+        b.members.length - a.members.length ||
+        totalSim[b.anchorIdx] - totalSim[a.anchorIdx]
+      );
+
+      groups.forEach((g, gIdx) => {
+        const gid = gIdx + 1;
+        const anchorIdx = g.anchorIdx;
+        const anchorName = results[anchorIdx]?.name || "";
+        const multi = g.members.length > 1;
+        for (const mIdx of g.members) {
+          const item = results[mIdx];
+          item.groupId = gid;
+          item.groupSize = g.members.length;
+          item.anchorName = multi ? anchorName : "";
+          item.isAnchor = multi && mIdx === anchorIdx;
+          if (!multi) {
+            item.anchorSim = 0;
+          } else if (mIdx === anchorIdx) {
+            item.anchorSim = 100;
+          } else {
+            item.anchorSim = (valid[mIdx] && valid[anchorIdx]) ? simMatrix[mIdx][anchorIdx] : 0;
+          }
+        }
+      });
+    }
+
+    function classify(score) {
+      if (score < 0) return "error";
+      if (score < appliedSettings.bad) return "blurry";
+      if (score >= appliedSettings.ok) return "sharp";
+      return "review";
+    }
+
+    function sortResultsInPlace() {
+      results.sort((a, b) => {
+        if (sortMode === "scoreAsc") return a.score - b.score;
+        if (sortMode === "scoreDesc") return b.score - a.score;
+        if (a.groupId !== b.groupId) return a.groupId - b.groupId;
+        if (a.isAnchor !== b.isAnchor) return b.isAnchor - a.isAnchor;
+        return b.score - a.score;
+      });
+      syncSortButton();
+    }
+
+    function render() {
+      const filter = appliedSettings.filter;
+      const rows = results
+        .map((r, idx) => ({ ...r, idx, status: classify(r.score) }))
+        .filter(r => {
+          if (filter === "grouped") return r.groupSize >= 2;
+          if (filter === "all") return true;
+          return r.status === filter;
+        });
+
+      const labelMap = {
+        blurry: ["失焦", "bad"],
+        review: ["需複核", "warn"],
+        sharp: ["清楚", "ok"],
+        error: ["讀取失敗", "err"]
+      };
+
+      let prevGroup = null;
+      tbody.innerHTML = rows.map(r => {
+        const [text, cls] = labelMap[r.status];
+        const isNewGroup = sortMode === "group" && prevGroup !== null && prevGroup !== r.groupId;
+        prevGroup = r.groupId;
+
+        const thumbHtml = r.previewUrl
+          ? `<button class="thumb-btn" type="button" data-idx="${r.idx}" title="點擊查看整張原圖"><img class="thumb" src="${r.previewUrl}" alt="${r.name}" /></button>`
+          : "";
+
+        const simText = r.groupSize > 1
+          ? (r.isAnchor ? "錨點（100%）" : `${r.anchorSim.toFixed(1)}%`)
+          : "-";
+
+        const tags = r.isAnchor ? `<span class="anchor-tag">★ 錨點</span>` : "";
+
+        return `
+          <tr class="${isNewGroup ? "group-sep" : ""}">
+            <td><span class="grp-pill">G${r.groupId} · ${r.groupSize}張</span></td>
+            <td>${thumbHtml}</td>
+            <td>
+              <div>${r.name}${tags}</div>
+              <div style="color:#94a3b8;font-size:12px;">${r.dims}（裁切 ${r.cropSide}px）</div>
+            </td>
+            <td>${simText}</td>
+            <td>${r.score < 0 ? "-" : r.score.toFixed(2)}</td>
+            <td><span class="badge ${cls}">${text}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    tbody.addEventListener("click", (e) => {
+      const btn = e.target.closest(".thumb-btn");
+      if (!btn) return;
+      openLightbox(Number(btn.dataset.idx));
+    });
+
+    function startNewBatch(files) {
+      closeLightbox();
+      sourceFiles = files;
+      appliedSettings = readAndClampInputs();
+      sortMode = "group";
+      syncSortButton();
+      runAnalysis();
+    }
+
+    async function runAnalysis() {
+      if (!sourceFiles.length) return;
+      const currentBatch = ++batchId;
+      const { ratio, yOffset, simThreshold, pWeight } = appliedSettings;
+
+      results = [];
+      tbody.innerHTML = "";
+      setBusyState(true);
+
+      try {
+        for (let i = 0; i < sourceFiles.length; i++) {
+          if (currentBatch !== batchId) return;
+          const f = sourceFiles[i];
+          try {
+            const item = await analyzeFile(f, ratio, yOffset);
+            if (currentBatch !== batchId) return;
+            results.push(item);
+          } catch {
+            if (currentBatch !== batchId) return;
+            results.push({ file: f, name: f.name, dims: "-", cropSide: 0, score: -1, previewUrl: "", dhash: null, phash: null, totalSim: 0, groupId: 0, groupSize: 1, anchorName: "", anchorSim: 0, isAnchor: false });
+          }
+          if (i % 15 === 0 || i === sourceFiles.length - 1) {
+            progressText.textContent = `已處理 ${i + 1} / ${sourceFiles.length} 張`;
+            await new Promise(r => setTimeout(r, 0));
+          }
+        }
+
+        if (currentBatch !== batchId) return;
+        applyGrouping(simThreshold, pWeight);
+        sortResultsInPlace();
+        render();
+      } finally {
+        if (currentBatch === batchId) {
+          setBusyState(false);
+          fileInput.value = "";
+        }
+      }
+    }
+
+    recalcBtn.addEventListener("click", () => {
+      if (isProcessing || !sourceFiles.length) return;
+      const next = readAndClampInputs();
+      const needReanalyze = next.ratio !== appliedSettings.ratio || next.yOffset !== appliedSettings.yOffset;
+      const needRegroup = next.simThreshold !== appliedSettings.simThreshold || next.pWeight !== appliedSettings.pWeight;
+      appliedSettings = next;
+
+      if (needReanalyze) {
+        runAnalysis();
+      } else {
+        if (needRegroup) {
+          applyGrouping(appliedSettings.simThreshold, appliedSettings.pWeight);
+          sortResultsInPlace();
+        }
+        render();
+      }
+    });
+
+    sortBtn.addEventListener("click", () => {
+      if (isProcessing || !results.length) return;
+      sortMode = sortMode === "group" ? "scoreAsc" : sortMode === "scoreAsc" ? "scoreDesc" : "group";
+      sortResultsInPlace();
+      render();
+    });
+
+    exportBtn.addEventListener("click", () => {
+      const pW = appliedSettings.pWeight;
+      const dW = 100 - pW;
+      const lines = ["group_id,group_size,is_anchor,anchor_filename,anchor_sim_pct,total_sim,phash_weight_pct,dhash_weight_pct,filename,dimensions,crop_px,center_square_laplacian_var,status"];
+      for (const r of results) {
+        const scoreStr = r.score < 0 ? "" : r.score.toFixed(2);
+        const anchorEsc = r.anchorName.replace(/"/g, '""');
+        const nameEsc = r.name.replace(/"/g, '""');
+        lines.push(`${r.groupId},${r.groupSize},${r.isAnchor ? 1 : 0},"${anchorEsc}",${r.anchorSim.toFixed(1)},${r.totalSim.toFixed(1)},${pW},${dW},"${nameEsc}","${r.dims}",${r.cropSide},${scoreStr},${classify(r.score)}`);
+      }
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "focus_and_similarity_groups.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+</body>
+</html>
