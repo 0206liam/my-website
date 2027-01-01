@@ -69,6 +69,7 @@ header h1{font-size:15px;font-weight:600;color:#cba6f7;white-space:nowrap;margin
 }
 .btn:hover,.btn:active{opacity:.8}
 .btn-run{background:#a6e3a1;color:#1e1e2e}
+.btn-paste{background:#f9e2af;color:#1e1e2e}
 .btn-edit{background:#89b4fa;color:#1e1e2e}
 .btn-clear{background:#313244;color:#cdd6f4}
 
@@ -167,7 +168,7 @@ iframe#html-frame.active{display:block}
   #mkm-status {
     font-size: 10px;
   }
-  .btn-edit {
+  .btn-paste, .btn-edit {
     padding: 6px 10px;
     font-size: 12px;
   }
@@ -219,13 +220,14 @@ iframe#html-frame.active{display:block}
   </div>
   <div class="spacer"></div>
   <span id="mkm-status">載入 markmap…</span>
+  <button class="btn btn-paste" onclick="quickPasteAndRun()">📋 快速貼上</button>
   <button class="btn btn-edit" onclick="openEditor()">✏️ 編輯程式碼</button>
 </header>
 
 <div id="preview-wrap">
   <div id="placeholder">
     <div class="big">⚡</div>
-    <p>選擇模式，點「編輯程式碼」開始</p>
+    <p>選擇模式，點「編輯程式碼」或「快速貼上」開始</p>
   </div>
   <iframe id="html-frame" sandbox="allow-scripts allow-same-origin allow-modals allow-forms"></iframe>
   <div id="md-preview"></div>
@@ -306,6 +308,26 @@ function runAndClose(){
   saved[mode]=ed.value;
   closeEditor();
   doRender(ed.value.trim());
+}
+
+async function quickPasteAndRun(){
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      alert('您的瀏覽器不支援自動讀取剪貼簿（需在 HTTPS 或 localhost 環境下使用），請手動貼上。');
+      openEditor();
+      return;
+    }
+    var text = await navigator.clipboard.readText();
+    // 清除原本內容 + 貼上剪貼簿內容
+    saved[mode] = text;
+    ed.value = text;
+    document.getElementById('charCount').textContent = text.length + ' 字元';
+    closeEditor();
+    // 執行渲染
+    await doRender(text.trim());
+  } catch (err) {
+    alert('無法讀取剪貼簿，請確認已允許網站存取剪貼簿權限。\n錯誤：' + (err.message || err));
+  }
 }
 
 function showStatus(msg,ok){
