@@ -16,35 +16,36 @@
       --bad: #ef4444;
       --border: #334155;
     }
-- { box-sizing: border-box; }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 24px;
+      padding: 16px;
     }
     .wrap { max-width: 1180px; margin: 0 auto; }
-    h1 { margin: 0 0 8px; font-size: 22px; }
-    p.desc { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+    h1 { margin: 0 0 8px; font-size: 20px; }
+    p.desc { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
     .dropzone {
       border: 2px dashed var(--border);
       border-radius: 12px;
-      padding: 28px;
+      padding: 22px 16px;
       text-align: center;
       background: rgba(30, 41, 59, 0.55);
       cursor: pointer;
       transition: 0.15s ease;
     }
+    .dropzone .sub { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); }
     .dropzone.dragover { border-color: var(--accent); background: rgba(56, 189, 248, 0.12); }
     .dropzone.disabled { opacity: 0.55; pointer-events: none; }
     .controls {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
       gap: 12px;
-      margin: 16px 0;
+      margin: 14px 0;
       background: var(--panel);
-      padding: 16px;
+      padding: 14px;
       border-radius: 12px;
       border: 1px solid var(--border);
     }
@@ -58,29 +59,29 @@
       padding: 8px 10px;
       font-size: 14px;
     }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
     button {
       background: var(--accent);
       color: #062033;
       border: none;
       border-radius: 8px;
-      padding: 10px 14px;
+      padding: 10px 13px;
       font-weight: 700;
+      font-size: 13px;
       cursor: pointer;
     }
     button.secondary { background: var(--panel); color: var(--text); border: 1px solid var(--border); }
+    button.danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .progress { color: var(--muted); font-size: 14px; margin-left: auto; }
+    .progress { color: var(--muted); font-size: 13px; margin-left: auto; }
+    .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
     table {
       width: 100%;
       border-collapse: collapse;
       background: var(--panel);
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid var(--border);
     }
-    th, td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; font-size: 13px; vertical-align: middle; }
-    th { background: rgba(15, 23, 42, 0.7); color: var(--muted); }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; font-size: 13px; vertical-align: middle; }
+    th { background: rgba(15, 23, 42, 0.7); color: var(--muted); white-space: nowrap; }
     .thumb-btn {
       padding: 0;
       background: transparent;
@@ -98,7 +99,7 @@
       object-fit: cover;
       background: #000;
     }
-    .badge { padding: 3px 8px; border-radius: 999px; font-weight: 700; font-size: 12px; display: inline-block; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-weight: 700; font-size: 12px; display: inline-block; white-space: nowrap; }
     .ok { background: rgba(34, 197, 94, 0.18); color: #86efac; }
     .warn { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
     .bad { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
@@ -114,6 +115,7 @@
       background: rgba(56, 189, 248, 0.14);
       border: 1px solid rgba(56, 189, 248, 0.35);
       color: #bae6fd;
+      white-space: nowrap;
     }
     .anchor-tag {
       font-size: 11px;
@@ -138,18 +140,18 @@
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 24px;
+      padding: 16px;
       z-index: 999;
     }
     .lightbox.open { display: flex; }
     .lightbox-card {
       position: relative;
-      max-width: min(92vw, 1280px);
+      max-width: min(94vw, 1280px);
       max-height: 90vh;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 14px;
+      padding: 12px;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -171,6 +173,7 @@
       padding: 6px 12px;
       font-size: 13px;
       cursor: pointer;
+      white-space: nowrap;
     }
     .lightbox-img {
       max-width: 100%;
@@ -184,10 +187,11 @@
 <body>
   <div class="wrap">
     <h1>正中央對焦偵測器 + 相似度分組（pHash + dHash）</h1>
-    <p class="desc">本機端運算。先完成全體互比與錨點收斂（含組內改選錨點、抽員重投與落單互認），再以最終錨點計算相似度。調整設定後點「重新套用門檻」生效。</p>
+    <p class="desc">支援分批累積加入（手機建議每次選 100～300 張）。已分析的照片會保留特徵，全部加入後自動執行全體互比與錨點收斂。</p>
 
     <div id="dropzone" class="dropzone">
-      <strong>拖曳照片／多張照片到此處</strong>，或點擊選擇檔案
+      <strong>點擊選擇照片（分批加入）</strong>或拖曳到此處
+      <span class="sub">每次選取會累加到目前清單並自動重新分組；要重新開始請點下方「清空重來」</span>
       <input id="fileInput" type="file" accept="image/*" multiple hidden />
     </div>
 
@@ -231,25 +235,29 @@
     </div>
 
     <div class="actions">
-      <button id="recalcBtn" class="secondary" disabled>重新套用門檻</button>
-      <button id="sortBtn" class="secondary" disabled>排序：分組 → 分數</button>
-      <button id="exportBtn" disabled>匯出 CSV</button>
+      <button id="addMoreBtn" type="button">+ 繼續加入照片</button>
+      <button id="recalcBtn" class="secondary" type="button" disabled>重新套用門檻</button>
+      <button id="sortBtn" class="secondary" type="button" disabled>排序：分組 → 分數</button>
+      <button id="exportBtn" class="secondary" type="button" disabled>匯出 CSV</button>
+      <button id="clearBtn" class="danger" type="button" disabled>清空重來</button>
       <span id="progressText" class="progress">尚未載入照片</span>
     </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>群組</th>
-          <th>裁切預覽</th>
-          <th>檔名（原圖尺寸）</th>
-          <th>與錨點相似度</th>
-          <th>Laplacian 分數</th>
-          <th>狀態</th>
-        </tr>
-      </thead>
-      <tbody id="tbody"></tbody>
-    </table>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>群組</th>
+            <th>裁切預覽</th>
+            <th>檔名（原圖尺寸）</th>
+            <th>與錨點相似度</th>
+            <th>Laplacian 分數</th>
+            <th>狀態</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
   </div>
 
   <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="整張原圖檢視">
@@ -276,9 +284,11 @@
     const pWeightInput = document.getElementById("pWeightInput");
     const dWeightHint = document.getElementById("dWeightHint");
     const filterSelect = document.getElementById("filterSelect");
+    const addMoreBtn = document.getElementById("addMoreBtn");
     const recalcBtn = document.getElementById("recalcBtn");
     const sortBtn = document.getElementById("sortBtn");
     const exportBtn = document.getElementById("exportBtn");
+    const clearBtn = document.getElementById("clearBtn");
     const progressText = document.getElementById("progressText");
     const tbody = document.getElementById("tbody");
 
@@ -289,6 +299,7 @@
     const lightboxClose = document.getElementById("lightboxClose");
 
     let sourceFiles = [];
+    let seenFileKeys = new Set();
     let results = [];
     let sortMode = "group"; // "group" | "scoreAsc" | "scoreDesc"
     let isProcessing = false;
@@ -360,6 +371,7 @@
     function setBusyState(busy) {
       isProcessing = busy;
       dropzone.classList.toggle("disabled", busy);
+      addMoreBtn.disabled = busy;
       fileInput.disabled = busy;
       ratioInput.disabled = busy;
       yOffsetInput.disabled = busy;
@@ -371,6 +383,7 @@
       recalcBtn.disabled = busy || sourceFiles.length === 0;
       sortBtn.disabled = busy || results.length === 0;
       exportBtn.disabled = busy || results.length === 0;
+      clearBtn.disabled = busy || sourceFiles.length === 0;
     }
 
     function parseNumOrFallback(raw, fallback) {
@@ -400,20 +413,43 @@
       return { ratio, yOffset, bad, ok, simThreshold, pWeight, filter };
     }
 
-    dropzone.addEventListener("click", () => { if (!isProcessing) fileInput.click(); });
+    function yieldFrame() {
+      return new Promise(resolve => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => setTimeout(resolve, 0));
+        });
+      });
+    }
+
+    function isLikelyImageFile(file) {
+      if (file.type && file.type.startsWith("image/")) return true;
+      return /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif|tiff?)$/i.test(file.name);
+    }
+
+    function fileFingerprint(file) {
+      return `${file.name}::${file.size}::${file.lastModified}`;
+    }
+
+    function triggerPicker() {
+      if (!isProcessing) fileInput.click();
+    }
+
+    dropzone.addEventListener("click", triggerPicker);
+    addMoreBtn.addEventListener("click", triggerPicker);
+
     dropzone.addEventListener("dragover", (e) => { e.preventDefault(); if (!isProcessing) dropzone.classList.add("dragover"); });
     dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
     dropzone.addEventListener("drop", (e) => {
       e.preventDefault();
       dropzone.classList.remove("dragover");
       if (isProcessing) return;
-      const files = [...e.dataTransfer.files].filter(f => f.type.startsWith("image/"));
-      if (files.length) startNewBatch(files);
+      const files = [...e.dataTransfer.files].filter(isLikelyImageFile);
+      if (files.length) appendBatch(files);
     });
     fileInput.addEventListener("change", () => {
       if (isProcessing) { fileInput.value = ""; return; }
-      const files = [...fileInput.files].filter(f => f.type.startsWith("image/"));
-      if (files.length) startNewBatch(files);
+      const files = [...fileInput.files].filter(isLikelyImageFile);
+      if (files.length) appendBatch(files);
       fileInput.value = "";
     });
 
@@ -585,7 +621,7 @@
       }
 
       const score = computeLaplacianVariance(gray, outSide, outSide);
-      const previewUrl = canvas.toDataURL("image/jpeg", 0.8);
+      const previewUrl = canvas.toDataURL("image/jpeg", 0.75);
 
       return {
         file,
@@ -615,7 +651,6 @@
       const bestMatchIdx = new Int32Array(n).fill(-1);
       const bestMatchSim = new Float32Array(n);
 
-      // 步驟 1：全體兩兩比對 + 每張照片的總相關性
       for (let i = 0; i < n; i++) {
         if (!valid[i]) continue;
         for (let j = i + 1; j < n; j++) {
@@ -632,7 +667,6 @@
 
       for (let i = 0; i < n; i++) results[i].totalSim = totalSim[i];
 
-      // 步驟 2：依總相關性由高到低排序（失敗檔排最後）
       const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => {
         if (valid[a] !== valid[b]) return valid[b] - valid[a];
         if (totalSim[b] !== totalSim[a]) return totalSim[b] - totalSim[a];
@@ -641,7 +675,7 @@
 
       const assigned = new Uint8Array(n);
       const groupOf = new Int32Array(n).fill(-1);
-      let groups = []; // { anchorIdx, members: [] }
+      let groups = [];
 
       function addToGroup(gIdx, memberIdx) {
         assigned[memberIdx] = 1;
@@ -649,7 +683,6 @@
         groups[gIdx].members.push(memberIdx);
       }
 
-      // 步驟 3：挑組長，用「組員視角全場最高相關」搶人；沒搶到任何人則不建組，退回步驟 4
       for (const leaderIdx of order) {
         if (!valid[leaderIdx] || assigned[leaderIdx]) continue;
 
@@ -671,7 +704,6 @@
         }
       }
 
-      // 步驟 4：收尾處理所有尚未分組的有效照片
       for (const remIdx of order) {
         if (!valid[remIdx] || assigned[remIdx]) continue;
         const targetIdx = bestMatchIdx[remIdx];
@@ -691,7 +723,6 @@
         }
       }
 
-      // 讀取失敗檔各自落單
       for (let i = 0; i < n; i++) {
         if (!assigned[i]) {
           const gIdx = groups.length;
@@ -700,7 +731,6 @@
         }
       }
 
-      // 步驟 7：重新檢視每個組別，累加組內相關性總和，改選組長
       for (const g of groups) {
         if (g.members.length <= 1) continue;
         let bestLeader = g.anchorIdx;
@@ -725,8 +755,6 @@
         g.anchorIdx = bestLeader;
       }
 
-      // 步驟 8：抽員重投
-      // 原本有多人組的「組員」全部抽出來丟進池中（不含落單者）；原本的「新組長」（含原本就單飛者）先留下當錨點
       const anchorGroups = [];
       const invalidGroups = [];
       const memberPool = [];
@@ -773,8 +801,6 @@
         }
       }
 
-      // 步驟 9：剩下的落單者（含目前仍為單張的落單組長）依 totalSim 由高到低，
-      // 找跟自己相似度最高且 >= thresholdPct 的組長（含落單組長，此步驟視自己為組員）；無達標則自成一組
       const soloCandidates = new Set(soloSet);
       for (const ag of anchorGroups) {
         if (valid[ag.anchorIdx] && ag.members.length === 1) {
@@ -799,7 +825,7 @@
 
         if (bestAnchor) {
           bestAnchor.members.push(m);
-          soloCandidates.delete(bestAnchor.anchorIdx); // 有人加入，就不再是落單者
+          soloCandidates.delete(bestAnchor.anchorIdx);
           const ownGroup = anchorGroupByIdx.get(m);
           if (ownGroup && ownGroup.members.length === 1) {
             const idxInAnchorGroups = anchorGroups.indexOf(ownGroup);
@@ -821,7 +847,6 @@
 
       groups = [...anchorGroups, ...invalidGroups];
 
-      // 最終編號：依群組大小編號 G1, G2... 並計算「與錨點相似度」
       groups.sort((a, b) =>
         b.members.length - a.members.length ||
         totalSim[b.anchorIdx] - totalSim[a.anchorIdx]
@@ -922,28 +947,56 @@
       openLightbox(Number(btn.dataset.idx));
     });
 
-    function startNewBatch(files) {
+    function appendBatch(files) {
       closeLightbox();
-      sourceFiles = files;
-      appliedSettings = readAndClampInputs();
-      sortMode = "group";
-      syncSortButton();
-      runAnalysis();
+      const next = readAndClampInputs();
+      const needFullReanalyze =
+        results.length > 0 &&
+        (next.ratio !== appliedSettings.ratio || next.yOffset !== appliedSettings.yOffset);
+
+      appliedSettings = next;
+
+      const freshFiles = [];
+      for (const f of files) {
+        const key = fileFingerprint(f);
+        if (seenFileKeys.has(key)) continue;
+        seenFileKeys.add(key);
+        sourceFiles.push(f);
+        freshFiles.push(f);
+      }
+
+      if (!freshFiles.length) {
+        progressText.textContent = `這批照片都已在清單中（目前共 ${results.length} 張）`;
+        return;
+      }
+
+      if (needFullReanalyze) {
+        results = [];
+        progressText.textContent = `裁切參數已變更，準備重算全部 ${sourceFiles.length} 張...`;
+        runAnalysis(sourceFiles);
+      } else {
+        progressText.textContent = `準備加入 ${freshFiles.length} 張（原有 ${results.length} 張）...`;
+        runAnalysis(freshFiles);
+      }
     }
 
-    async function runAnalysis() {
-      if (!sourceFiles.length) return;
+    async function runAnalysis(targetFiles) {
+      if (!targetFiles.length) return;
       const currentBatch = ++batchId;
       const { ratio, yOffset, simThreshold, pWeight } = appliedSettings;
+      const baseCount = results.length;
+      const totalTarget = baseCount + targetFiles.length;
 
-      results = [];
-      tbody.innerHTML = "";
       setBusyState(true);
 
       try {
-        for (let i = 0; i < sourceFiles.length; i++) {
+        progressText.textContent = `準備讀取 ${targetFiles.length} 張照片（預計累計 ${totalTarget} 張）...`;
+        await yieldFrame();
+        if (currentBatch !== batchId) return;
+
+        for (let i = 0; i < targetFiles.length; i++) {
           if (currentBatch !== batchId) return;
-          const f = sourceFiles[i];
+          const f = targetFiles[i];
           try {
             const item = await analyzeFile(f, ratio, yOffset);
             if (currentBatch !== batchId) return;
@@ -952,16 +1005,21 @@
             if (currentBatch !== batchId) return;
             results.push({ file: f, name: f.name, dims: "-", cropSide: 0, score: -1, previewUrl: "", dhash: null, phash: null, totalSim: 0, groupId: 0, groupSize: 1, anchorName: "", anchorSim: 0, isAnchor: false });
           }
-          if (i % 15 === 0 || i === sourceFiles.length - 1) {
-            progressText.textContent = `已處理 ${i + 1} / ${sourceFiles.length} 張`;
+          if (i % 10 === 0 || i === targetFiles.length - 1) {
+            progressText.textContent = `本批 ${i + 1} / ${targetFiles.length} 張（累計 ${results.length} / ${totalTarget} 張）`;
             await new Promise(r => setTimeout(r, 0));
           }
         }
 
         if (currentBatch !== batchId) return;
+        progressText.textContent = `正在進行 ${results.length} 張全體互比與分組...`;
+        await yieldFrame();
+        if (currentBatch !== batchId) return;
+
         applyGrouping(simThreshold, pWeight);
         sortResultsInPlace();
         render();
+        progressText.textContent = `完成，目前累計 ${results.length} 張（可繼續分批加入）`;
       } finally {
         if (currentBatch === batchId) {
           setBusyState(false);
@@ -978,7 +1036,9 @@
       appliedSettings = next;
 
       if (needReanalyze) {
-        runAnalysis();
+        results = [];
+        tbody.innerHTML = "";
+        runAnalysis(sourceFiles);
       } else {
         if (needRegroup) {
           applyGrouping(appliedSettings.simThreshold, appliedSettings.pWeight);
@@ -993,6 +1053,20 @@
       sortMode = sortMode === "group" ? "scoreAsc" : sortMode === "scoreAsc" ? "scoreDesc" : "group";
       sortResultsInPlace();
       render();
+    });
+
+    clearBtn.addEventListener("click", () => {
+      if (isProcessing) return;
+      closeLightbox();
+      batchId++;
+      sourceFiles = [];
+      seenFileKeys.clear();
+      results = [];
+      tbody.innerHTML = "";
+      sortMode = "group";
+      syncSortButton();
+      progressText.textContent = "已清空，尚未載入照片";
+      setBusyState(false);
     });
 
     exportBtn.addEventListener("click", () => {
